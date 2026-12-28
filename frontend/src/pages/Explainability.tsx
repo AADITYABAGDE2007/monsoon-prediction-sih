@@ -1,143 +1,209 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { fetchExplainability } from '../services/api';
 import { useApp } from '../context/AppContext';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { Cpu, ArrowUpRight, ArrowDownRight, Info, AlertCircle } from 'lucide-react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
+  ReferenceLine,
+  CartesianGrid,
+} from 'recharts';
 
 export default function Explainability() {
-  const { location } = useApp();
+  const { lang, location } = useApp();
   const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
   const [selectedModel, setSelectedModel] = useState('onset_7d');
 
   const models = [
     { id: 'onset_7d', label: 'Onset 7-Day' },
     { id: 'onset_14d', label: 'Onset 14-Day' },
     { id: 'break_7d', label: 'Break 7-Day' },
-    { id: 'break_14d', label: 'Break 14-Day' }
+    { id: 'break_14d', label: 'Break 14-Day' },
   ];
 
   useEffect(() => {
     setLoading(true);
     setError(null);
     fetchExplainability(location.block_id || 'BLK_00001', selectedModel, String(location.id))
-      .then(res => {
+      .then((res) => {
         setData(res);
         setLoading(false);
       })
-      .catch(err => {
+      .catch((err) => {
         console.error(err);
-        setError("Could not load explainability data for this block.");
+        setError('Could not compute live SHAP explanation for this block.');
         setLoading(false);
       });
   }, [location.id, location.block_id, selectedModel]);
 
-  const chartData = React.useMemo(() => {
-    if (!data || !data.contributions) return [];
-    
-    // Sort absolute contribution to show biggest impact at top
-    const sorted = [...data.contributions].sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution));
-    // Take top 15 features
-    return sorted.slice(0, 15).map(c => ({
+  const chartData = useMemo(() => {
+    if (!data?.contributions) return [];
+    const sorted = [...data.contributions].sort(
+      (a, b) => Math.abs(b.contribution) - Math.abs(a.contribution)
+    );
+    return sorted.slice(0, 12).map((c) => ({
       name: c.feature,
-      value: c.contribution,
-      actualValue: c.value
+      value: Number(c.contribution.toFixed(4)),
+      actualValue: c.value,
     }));
   }, [data]);
 
   return (
-    <div className="space-y-6">
-      
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-wrap gap-6 items-center justify-between">
+    <div className="max-w-6xl mx-auto p-5 sm:p-6 md:p-8 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E4E9F1] pb-5">
         <div>
-          <span className="block text-xs font-bold text-slate-500 uppercase mb-1">Active Location</span>
-          <div className="text-sm font-extrabold text-slate-900">
-            {location.block} Block, {location.district} ({location.block_id})
+          <div className="text-xs font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5 mb-1">
+            <Cpu className="h-4 w-4" />
+            {lang === 'en' ? 'Explainable AI (SHAP TreeExplainer)' : 'पारदर्शी AI विश्लेषण (SHAP)'}
           </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+            {lang === 'en' ? 'Why Did the Model Predict This?' : 'AI ने यह परिणाम क्यों दिया?'}
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Active Block: <strong className="text-slate-800">{location.block} ({location.district})</strong> • {location.block_id}
+            {data?.data_source ? ` • ${data.data_source}` : ''}
+          </p>
         </div>
-        <div>
-          <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Target Model</label>
-          <select 
-            className="border border-slate-300 rounded px-3 py-2 text-sm w-48"
-            value={selectedModel}
-            onChange={e => setSelectedModel(e.target.value)}
-          >
-            {models.map(m => (
-              <option key={m.id} value={m.id}>{m.label}</option>
-            ))}
-          </select>
+
+        <div className="flex bg-white p-1 rounded-xl border border-[#E4E9F1] shadow-2xs self-start">
+          {models.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => setSelectedModel(m.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                selectedModel === m.id
+                  ? 'bg-indigo-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-        <h1 className="text-2xl font-bold text-slate-800 mb-2">Local Model Explanation (SHAP)</h1>
-        <p className="text-slate-600 mb-4 text-sm">
-          <strong>Important Scientific Note:</strong> SHAP values indicate how strongly each feature contributed to the specific model's <em>raw numerical prediction</em> for this exact block and date. 
-          It mathematically breaks down the raw score into base expected value + feature contributions. <strong>This does not establish physical causation.</strong>
-        </p>
+      <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 text-xs text-indigo-950 flex items-start gap-2.5">
+        <Info className="h-4 w-4 text-indigo-600 flex-shrink-0 mt-0.5" />
+        <span>
+          <strong>Scientific Note:</strong> Native XGBoost SHAP values decompose the model’s raw log-odds margin into
+          base expected value plus additive contributions from each of the 34 atmospheric features. Positive bars
+          push the predicted risk UP; negative bars push it DOWN. Attribution reflects model behavior, not physical causation.
+        </span>
+      </div>
 
-        {loading ? (
-          <div className="text-center py-10 text-slate-500">Calculating local SHAP contributions...</div>
-        ) : error ? (
-          <div className="text-center py-10 text-red-500">{error}</div>
-        ) : data ? (
-          <div>
-            <div className="grid grid-cols-3 gap-4 mb-6">
-              <div className="bg-slate-50 p-4 rounded border border-slate-100">
-                <div className="text-xs text-slate-500 font-bold uppercase">Raw Model Score (Margin)</div>
-                <div className="text-xl font-bold text-slate-800">{data.raw_score.toFixed(4)}</div>
-                <div className="text-xs text-slate-400 mt-1">SHAP Sum Validation: {data.shap_sum_validation.toFixed(4)}</div>
-              </div>
-              <div className="bg-slate-50 p-4 rounded border border-slate-100">
-                <div className="text-xs text-slate-500 font-bold uppercase">Base / Expected Value</div>
-                <div className="text-xl font-bold text-slate-800">{data.base_value.toFixed(4)}</div>
-                <div className="text-xs text-slate-400 mt-1">Average model margin without features</div>
-              </div>
-              <div className="bg-blue-50 p-4 rounded border border-blue-100">
-                <div className="text-xs text-blue-600 font-bold uppercase">Calibrated Probability</div>
-                <div className="text-xl font-bold text-blue-800">{(data.calibrated_probability * 100).toFixed(1)}%</div>
-                <div className="text-xs text-blue-500 mt-1">Final Operational Score</div>
+      {loading ? (
+        <div className="h-96 bg-white rounded-3xl border border-[#E4E9F1] animate-pulse" />
+      ) : error || !data ? (
+        <div className="mm-card rounded-3xl p-8 text-center space-y-2">
+          <AlertCircle className="h-7 w-7 text-red-500 mx-auto" />
+          <p className="text-sm text-red-600 font-semibold">{error}</p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="mm-card p-5 rounded-2xl">
+              <div className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Raw Model Margin</div>
+              <div className="text-2xl font-extrabold text-slate-900 font-mono-num mt-1">{data.raw_score.toFixed(4)}</div>
+              <div className="text-[11px] text-slate-500 font-mono-num mt-1">
+                SHAP Sum Check: {data.shap_sum_validation.toFixed(4)}
               </div>
             </div>
+            <div className="mm-card p-5 rounded-2xl">
+              <div className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Base / Expected Value</div>
+              <div className="text-2xl font-extrabold text-slate-900 font-mono-num mt-1">{data.base_value.toFixed(4)}</div>
+              <div className="text-[11px] text-slate-500 mt-1">Prior log-odds before local features</div>
+            </div>
+            <div className="mm-card p-5 rounded-2xl bg-blue-50/50 border-blue-200/80">
+              <div className="text-[11px] text-blue-700 font-bold uppercase tracking-wider">Calibrated Probability</div>
+              <div className="text-2xl font-extrabold text-blue-900 font-mono-num mt-1">
+                {(data.calibrated_probability * 100).toFixed(1)}%
+              </div>
+              <div className="text-[11px] text-blue-700/80 mt-1">Post-isotonic operational output</div>
+            </div>
+          </div>
 
-            <h3 className="text-sm font-bold text-slate-800 mb-3 border-b pb-2">Top 15 Feature Contributions</h3>
-            
-            <div className="h-96 w-full">
+          {/* Horizontal Bar Chart */}
+          <div className="mm-card p-6 rounded-3xl">
+            <h3 className="text-sm font-extrabold text-slate-900 mb-1">
+              Top 12 Feature Contributions ({data.model_name})
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Blue bars increase probability • Amber/Rose bars decrease probability
+            </p>
+            <div className="h-[420px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  layout="vertical"
-                  data={chartData}
-                  margin={{ top: 5, right: 30, left: 130, bottom: 5 }}
-                >
-                  <XAxis type="number" />
-                  <YAxis dataKey="name" type="category" width={120} tick={{ fontSize: 12 }} />
-                  <Tooltip 
-                    formatter={(value: any, name: any, props: any) => [
-                      `Contrib: ${Number(value).toFixed(4)} | Value: ${Number(props.payload.actualValue).toFixed(4)}`, 
-                      "Impact"
+                <BarChart data={chartData} layout="vertical" margin={{ left: 100, right: 24, top: 8, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E4E9F1" horizontal={false} />
+                  <XAxis type="number" tick={{ fontSize: 11, fill: '#64748B' }} />
+                  <YAxis type="category" dataKey="name" width={125} tick={{ fontSize: 11, fill: '#334155' }} />
+                  <Tooltip
+                    formatter={(val: any, _name: any, props: any) => [
+                      `${Number(val) >= 0 ? '+' : ''}${val} (input: ${props?.payload?.actualValue})`,
+                      'SHAP Value',
                     ]}
+                    contentStyle={{
+                      borderRadius: '12px',
+                      border: '1px solid #E4E9F1',
+                      boxShadow: '0 8px 24px -12px rgba(15,23,42,0.15)',
+                      fontSize: '12px',
+                    }}
                   />
-                  <Bar dataKey="value" radius={[0, 4, 4, 0]}>
-                    {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.value > 0 ? '#ef4444' : '#3b82f6'} />
+                  <ReferenceLine x={0} stroke="#64748b" />
+                  <Bar dataKey="value" radius={[0, 6, 6, 0]}>
+                    {chartData.map((entry, idx) => (
+                      <Cell key={idx} fill={entry.value >= 0 ? '#1d4ed8' : '#e11d48'} />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            
-            <div className="flex gap-4 mt-4 text-xs font-bold text-slate-500">
-              <div className="flex items-center gap-1">
-                <span className="w-3 h-3 bg-red-500 rounded-sm"></span> Positive Contribution (Pushes Score Up)
+          </div>
+
+          {/* Driver Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="mm-card p-5 rounded-2xl space-y-3">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-blue-700 uppercase">
+                <ArrowUpRight className="h-4 w-4" /> Top Positive Drivers (Raising Score)
               </div>
-              <div className="flex items-center gap-1">
-                <span className="w-3 h-3 bg-blue-500 rounded-sm"></span> Negative Contribution (Pushes Score Down)
+              <div className="space-y-2">
+                {(data.positive_contributors || []).slice(0, 5).map((c: any) => (
+                  <div key={c.feature} className="flex items-center justify-between text-xs bg-blue-50/50 border border-blue-100 rounded-xl px-3 py-2">
+                    <span className="font-mono-num font-semibold text-slate-800">{c.feature} <span className="text-slate-400">({c.value})</span></span>
+                    <span className="font-mono-num font-bold text-blue-700">+{c.contribution.toFixed(4)}</span>
+                  </div>
+                ))}
+                {(data.positive_contributors || []).length === 0 && (
+                  <p className="text-xs text-slate-400">No positive drivers for this reading.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="mm-card p-5 rounded-2xl space-y-3">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-700 uppercase">
+                <ArrowDownRight className="h-4 w-4" /> Top Negative Drivers (Lowering Score)
+              </div>
+              <div className="space-y-2">
+                {(data.negative_contributors || []).slice(0, 5).map((c: any) => (
+                  <div key={c.feature} className="flex items-center justify-between text-xs bg-rose-50/50 border border-rose-100 rounded-xl px-3 py-2">
+                    <span className="font-mono-num font-semibold text-slate-800">{c.feature} <span className="text-slate-400">({c.value})</span></span>
+                    <span className="font-mono-num font-bold text-rose-700">{c.contribution.toFixed(4)}</span>
+                  </div>
+                ))}
+                {(data.negative_contributors || []).length === 0 && (
+                  <p className="text-xs text-slate-400">No negative drivers for this reading.</p>
+                )}
               </div>
             </div>
           </div>
-        ) : null}
-      </div>
+        </>
+      )}
     </div>
   );
 }

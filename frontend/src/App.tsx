@@ -29,80 +29,38 @@ function AppContent() {
 
   return (
     <Router>
-      <div className="flex flex-col min-h-screen bg-slate-950 font-sans text-slate-100">
-        
-        {/* Render TopNavbar only for logged-in users inside platform */}
+      <div className="flex flex-col min-h-screen bg-[#F6F8FB] font-sans text-slate-900">
         {user && <TopNavbar />}
 
-        <div className="flex flex-1 overflow-hidden">
-          {/* Render Sidebar only for logged-in users inside platform */}
+        <div className="flex flex-1 min-h-0">
           {user && <AppSidebar />}
 
-          {/* Main Content Area */}
-          <main className="flex-1 overflow-y-auto bg-slate-50 text-slate-900 flex flex-col justify-between">
+          <main className="flex-1 min-w-0 bg-[#F6F8FB] text-slate-900 flex flex-col justify-between overflow-x-hidden">
             <div className="flex-1">
               <Routes>
-                {/* Public Routes */}
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/login" element={<Login />} />
 
-                {/* Auth-Protected Core Platform Routes */}
-                <Route 
-                  path="/dashboard" 
-                  element={<ProtectedRoute><Dashboard /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/location" 
-                  element={<ProtectedRoute><LocationSelection /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/map" 
-                  element={<ProtectedRoute><HyperlocalMap /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/forecast" 
-                  element={<ProtectedRoute><ForecastPage /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/advisory" 
-                  element={<ProtectedRoute><CropAdvisoryPage /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/history" 
-                  element={<ProtectedRoute><HistoricalAnalysis /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/climate-signals" 
-                  element={<ProtectedRoute><ClimateSignalsPage /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/alerts" 
-                  element={<ProtectedRoute><AlertsCenter /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/methodology" 
-                  element={<ProtectedRoute><MethodologyPage /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/settings" 
-                  element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} 
-                />
-                <Route 
-                  path="/explainability" 
-                  element={<ProtectedRoute><Explainability /></ProtectedRoute>} 
-                />
+                <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                <Route path="/location" element={<ProtectedRoute><LocationSelection /></ProtectedRoute>} />
+                <Route path="/map" element={<ProtectedRoute><HyperlocalMap /></ProtectedRoute>} />
+                <Route path="/forecast" element={<ProtectedRoute><ForecastPage /></ProtectedRoute>} />
+                <Route path="/advisory" element={<ProtectedRoute><CropAdvisoryPage /></ProtectedRoute>} />
+                <Route path="/history" element={<ProtectedRoute><HistoricalAnalysis /></ProtectedRoute>} />
+                <Route path="/climate-signals" element={<ProtectedRoute><ClimateSignalsPage /></ProtectedRoute>} />
+                <Route path="/alerts" element={<ProtectedRoute><AlertsCenter /></ProtectedRoute>} />
+                <Route path="/explainability" element={<ProtectedRoute><Explainability /></ProtectedRoute>} />
+                <Route path="/methodology" element={<ProtectedRoute><MethodologyPage /></ProtectedRoute>} />
+                <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
 
-                {/* Default Fallback */}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </div>
 
-            {/* Render Platform Footer at bottom of logged in app */}
             {user && <Footer />}
           </main>
         </div>
-
       </div>
     </Router>
   );

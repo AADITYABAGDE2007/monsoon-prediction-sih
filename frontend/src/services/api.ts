@@ -28,6 +28,7 @@ export const fetchModelInfo = () => api.get('/model-info').then(res => res.data)
 export const predict = (features: any) => api.post('/predict', features).then(res => res.data);
 
 // Location APIs
+export const fetchLocationStats = () => api.get('/api/locations/stats').then(res => res.data);
 export const fetchStates = () => api.get('/api/locations/states').then(res => res.data.states);
 export const fetchDistricts = (state: string) => api.get(`/api/locations/districts?state=${encodeURIComponent(state)}`).then(res => res.data.districts);
 export const fetchBlocks = (district: string) => api.get(`/api/locations/blocks?district=${encodeURIComponent(district)}`).then(res => res.data.blocks);
@@ -62,8 +63,8 @@ export const fetchGatewayStatus = () =>
 export const subscribeToAlerts = (phoneNumber: string, blockId: string, name: string, language: string) =>
   api.post('/api/alerts/subscribe', { phone_number: phoneNumber, block_id: blockId, name, language }).then(res => res.data);
 
-export const fetchMapData = () => 
-  api.get('/api/map/data').then(res => res.data.features);
+export const fetchMapData = (date?: string) => 
+  api.get(`/api/map/data${date ? `?date=${encodeURIComponent(date)}` : ''}`).then(res => res.data);
 
 // Production ML / SHAP APIs
 export const fetchProductionSummary = () => api.get('/api/production/summary').then(res => res.data);
