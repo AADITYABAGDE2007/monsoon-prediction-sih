@@ -3,91 +3,103 @@ import { NavLink } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
   LayoutDashboard,
-  Map,
+  MapPin,
+  CloudSun,
   CalendarDays,
+  SunMedium,
   Sprout,
+  BellRing,
+  Map,
   History,
   Activity,
-  BellRing,
-  BookOpen,
-  MapPin,
-  Settings,
   Cpu,
+  BookOpen,
+  Settings,
+  BarChart3,
+  Database,
 } from 'lucide-react';
 
 export default function AppSidebar() {
-  const { lang } = useApp();
+  const { lang, isResearcher } = useApp();
 
   const sections = [
     {
-      heading_en: 'Farm Workspace',
-      heading_hi: 'मुख्य सेवाएँ',
+      heading: lang === 'en' ? 'Farmer Workspace' : 'किसान कार्यक्षेत्र',
+      visible: true,
       items: [
-        { to: '/dashboard', icon: LayoutDashboard, label_en: 'Dashboard', label_hi: 'डैशबोर्ड' },
-        { to: '/location', icon: MapPin, label_en: 'Location Selector', label_hi: 'स्थान चयन' },
-        { to: '/forecast', icon: CalendarDays, label_en: 'Forecast Horizon', label_hi: 'पूर्वानुमान' },
-        { to: '/advisory', icon: Sprout, label_en: 'Crop Advisory', label_hi: 'फसल कृषि सलाह' },
-        { to: '/alerts', icon: BellRing, label_en: 'Alert Center', label_hi: 'चेतावनी केंद्र' },
+        { to: '/dashboard', icon: LayoutDashboard, en: 'Home Dashboard', hi: 'मुख्य डैशबोर्ड' },
+        { to: '/location', icon: MapPin, en: 'Location', hi: 'स्थान चयन' },
+        { to: '/onset', icon: CloudSun, en: 'Monsoon Onset', hi: 'मानसून आगमन' },
+        { to: '/forecast', icon: CalendarDays, en: 'Rainfall Forecast', hi: 'वर्षा पूर्वानुमान' },
+        { to: '/break', icon: SunMedium, en: 'Monsoon Break', hi: 'सूखा / ब्रेक' },
+        { to: '/advisory', icon: Sprout, en: 'Farming Advisory', hi: 'कृषि सलाह' },
+        { to: '/alerts', icon: BellRing, en: 'Alerts', hi: 'चेतावनियाँ' },
+        { to: '/map', icon: Map, en: 'Hyperlocal Map', hi: 'मानसून नक्शा' },
       ],
     },
     {
-      heading_en: 'Climate Intelligence',
-      heading_hi: 'जलवायु विश्लेषण',
+      heading: lang === 'en' ? 'Researcher Console' : 'शोध एवं निगरानी',
+      visible: isResearcher,
       items: [
-        { to: '/map', icon: Map, label_en: 'Hyperlocal Map', label_hi: 'हाइपरलोकल नक्शा' },
-        { to: '/history', icon: History, label_en: 'Historical Analysis', label_hi: 'ऐतिहासिक विश्लेषण' },
-        { to: '/climate-signals', icon: Activity, label_en: 'Climate Signals', label_hi: 'जलवायु संकेत' },
-        { to: '/explainability', icon: Cpu, label_en: 'SHAP Explainability', label_hi: 'AI कारण विश्लेषण' },
+        { to: '/researcher', icon: BarChart3, en: 'Research Overview', hi: 'शोध अवलोकन' },
+        { to: '/researcher/models', icon: Cpu, en: 'Model Performance', hi: 'मॉडल प्रदर्शन' },
+        { to: '/researcher/data-quality', icon: Database, en: 'Data Quality', hi: 'डेटा गुणवत्ता' },
+        { to: '/explainability', icon: BookOpen, en: 'SHAP Attribution', hi: 'SHAP विश्लेषण' },
       ],
     },
     {
-      heading_en: 'System',
-      heading_hi: 'सिस्टम',
+      heading: lang === 'en' ? 'Climate Archive & System' : 'जलवायु संग्रह व सिस्टम',
+      visible: true,
       items: [
-        { to: '/methodology', icon: BookOpen, label_en: 'AI Methodology', label_hi: 'मॉडल प्रणाली' },
-        { to: '/settings', icon: Settings, label_en: 'Settings', label_hi: 'सेटिंग्स' },
+        { to: '/history', icon: History, en: 'Historical Comparison', hi: 'ऐतिहासिक तुलना' },
+        { to: '/climate-signals', icon: Activity, en: 'Climate Signals', hi: 'जलवायु संकेत' },
+        { to: '/methodology', icon: BookOpen, en: 'Methodology', hi: 'मॉडल प्रणाली' },
+        { to: '/settings', icon: Settings, en: 'Settings', hi: 'सेटिंग्स' },
       ],
     },
   ];
 
   return (
-    <aside className="w-64 bg-white border-r border-[#E4E9F1] flex-shrink-0 hidden md:flex flex-col justify-between sticky top-16 h-[calc(100vh-4rem)]">
+    <aside className="w-64 bg-white border-r border-[#E1E8E2] flex-shrink-0 hidden md:flex flex-col justify-between sticky top-16 h-[calc(100vh-4rem)]">
       <div className="p-4 space-y-5 overflow-y-auto">
-        {sections.map((section) => (
-          <div key={section.heading_en} className="space-y-1">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 px-3 pb-1">
-              {lang === 'en' ? section.heading_en : section.heading_hi}
+        {sections
+          .filter((s) => s.visible)
+          .map((section) => (
+            <div key={section.heading} className="space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-[#61746A] px-3 pb-1">
+                {section.heading}
+              </div>
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/researcher'}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all border ${
+                        isActive
+                          ? 'bg-[#EAF4ED] text-[#174B37] border-[#C8DECE] font-semibold'
+                          : 'text-[#3B4F45] border-transparent hover:bg-[#F7F9F6] hover:text-[#14241D]'
+                      }`
+                    }
+                  >
+                    <Icon className="h-4 w-4 flex-shrink-0" />
+                    <span>{lang === 'en' ? item.en : item.hi}</span>
+                  </NavLink>
+                );
+              })}
             </div>
-            {section.items.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all border ${
-                      isActive
-                        ? 'bg-blue-50 text-blue-700 border-blue-200/80 font-semibold shadow-2xs'
-                        : 'text-slate-600 border-transparent hover:text-slate-900 hover:bg-[#F6F8FB]'
-                    }`
-                  }
-                >
-                  <Icon className="h-4 w-4 flex-shrink-0" />
-                  <span>{lang === 'en' ? item.label_en : item.label_hi}</span>
-                </NavLink>
-              );
-            })}
-          </div>
-        ))}
+          ))}
       </div>
 
-      <div className="p-4 border-t border-[#E4E9F1] bg-[#FAFBFD]">
+      <div className="p-4 border-t border-[#E1E8E2] bg-[#F7F9F6]">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
-          <div className="text-xs font-bold text-slate-800">MonsoonMitra • SIH26086</div>
+          <span className="w-2 h-2 rounded-full bg-[#174B37]" />
+          <div className="text-xs font-bold text-[#14241D]">Monsoon Mitra • SIH26086</div>
         </div>
-        <div className="text-[11px] text-slate-500 mt-1">
-          XGBoost v1.0 • Live Multi-Source Sync
+        <div className="text-[11px] text-[#61746A] mt-0.5">
+          XGBoost v1.0 • Calibrated &amp; Monitored
         </div>
       </div>
     </aside>

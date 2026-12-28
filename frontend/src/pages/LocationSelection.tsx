@@ -9,15 +9,8 @@ import {
   fetchPanchayats,
   searchLocations,
 } from '../services/api';
-import {
-  MapPin,
-  Search,
-  Check,
-  RotateCcw,
-  Map as MapIcon,
-  ArrowRight,
-  Compass,
-} from 'lucide-react';
+import { PageHeader } from '../components/ui/Primitives';
+import { MapPin, Search, Check, RotateCcw, Map as MapIcon, ArrowRight, Compass } from 'lucide-react';
 
 export default function LocationSelection() {
   const { lang, location, setLocation } = useApp();
@@ -33,7 +26,6 @@ export default function LocationSelection() {
   const [selectedDistrict, setSelectedDistrict] = useState(location.district);
   const [selectedBlock, setSelectedBlock] = useState(location.block);
   const [selectedPanchayatObj, setSelectedPanchayatObj] = useState<any>(null);
-
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
 
@@ -44,42 +36,33 @@ export default function LocationSelection() {
 
   useEffect(() => {
     if (!selectedState) return;
-    fetchDistricts(selectedState)
-      .then((res) => {
-        setDistricts(res);
-        if (!res.includes(selectedDistrict)) setSelectedDistrict(res[0] || '');
-      })
-      .catch(console.error);
+    fetchDistricts(selectedState).then((res) => {
+      setDistricts(res);
+      if (!res.includes(selectedDistrict)) setSelectedDistrict(res[0] || '');
+    }).catch(console.error);
   }, [selectedState]);
 
   useEffect(() => {
     if (!selectedDistrict) return;
-    fetchBlocks(selectedDistrict)
-      .then((res) => {
-        setBlocks(res);
-        if (!res.includes(selectedBlock)) setSelectedBlock(res[0] || '');
-      })
-      .catch(console.error);
+    fetchBlocks(selectedDistrict).then((res) => {
+      setBlocks(res);
+      if (!res.includes(selectedBlock)) setSelectedBlock(res[0] || '');
+    }).catch(console.error);
   }, [selectedDistrict]);
 
   useEffect(() => {
     if (!selectedBlock) return;
-    fetchPanchayats(selectedBlock)
-      .then((res) => {
-        setPanchayats(res);
-        setSelectedPanchayatObj(res[0] || null);
-      })
-      .catch(console.error);
+    fetchPanchayats(selectedBlock).then((res) => {
+      setPanchayats(res);
+      setSelectedPanchayatObj(res[0] || null);
+    }).catch(console.error);
   }, [selectedBlock]);
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     const q = e.target.value;
     setSearchQuery(q);
-    if (q.length >= 2) {
-      searchLocations(q).then(setSearchResults).catch(console.error);
-    } else {
-      setSearchResults([]);
-    }
+    if (q.length >= 2) searchLocations(q).then(setSearchResults).catch(console.error);
+    else setSearchResults([]);
   };
 
   const applySearchResult = (res: any) => {
@@ -96,164 +79,112 @@ export default function LocationSelection() {
       block: selectedBlock,
       panchayat: selectedPanchayatObj.name,
       block_id: selectedPanchayatObj.block_id,
-      lat: selectedPanchayatObj.lat ?? 21.9,
-      lon: selectedPanchayatObj.lon ?? 77.9,
+      lat: selectedPanchayatObj.lat ?? 15.56,
+      lon: selectedPanchayatObj.lon ?? 79.51,
     });
     navigate('/dashboard');
   };
 
-  const handleReset = () => {
-    setSelectedState('Madhya Pradesh');
-    setSelectedDistrict('Betul');
-    setSelectedBlock('Betul');
-  };
-
   return (
     <div className="max-w-5xl mx-auto p-5 sm:p-6 md:p-8 space-y-6">
-      <div className="border-b border-[#E4E9F1] pb-5">
-        <div className="flex items-center gap-2 text-xs font-bold text-blue-700 uppercase tracking-wider mb-1">
-          <Compass className="h-4 w-4" />
-          {lang === 'en' ? 'Administrative Hierarchy' : 'प्रशासनिक पदानुक्रम'}
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-          {lang === 'en' ? 'Hyperlocal Location Selector' : 'स्थान का सटीक चयन (राज्य ➔ पंचायत)'}
-        </h1>
-        <p className="text-xs text-slate-500 mt-1">
-          {stats
-            ? `${stats.total_locations.toLocaleString()} mapped panchayats across ${stats.total_states} States/UTs and ${stats.total_districts} districts.`
-            : 'Select your State, District, Block, and Gram Panchayat.'}
-        </p>
-      </div>
+      <PageHeader
+        eyebrow={lang === 'en' ? 'Administrative Hierarchy' : 'प्रशासनिक पदानुक्रम'}
+        title={lang === 'en' ? 'Select Your Location' : 'अपना स्थान चुनें'}
+        subtitle={stats ? `${stats.total_locations.toLocaleString()} mapped villages/panchayats across ${stats.total_states} States & UTs` : 'State → District → Block → Village'}
+        icon={Compass}
+      />
 
-      {/* Global Search */}
-      <div className="mm-card p-6 rounded-3xl relative">
-        <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-          {lang === 'en' ? 'Quick Search (All India)' : 'त्वरित खोज (ब्लॉक या गाँव)'}
+      <div className="mm-card rounded-2xl p-6 relative">
+        <label className="block text-[11px] font-bold text-[#61746A] uppercase tracking-wider mb-2">
+          {lang === 'en' ? 'Quick Search' : 'त्वरित खोज'}
         </label>
         <div className="relative">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+          <Search className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3" />
           <input
             type="text"
-            className="w-full pl-10 pr-4 py-2.5 bg-[#F6F8FB] border border-[#CBD5E1] rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
-            placeholder={lang === 'en' ? "Search 'Betul', 'Anantapur', 'Pune', 'Patna'..." : "उदा. 'Betul', 'Pune', 'Patna' खोजें..."}
             value={searchQuery}
             onChange={handleSearch}
+            placeholder="Search 'Anantapur', 'Betul', 'Pune', 'Patna'..."
+            className="w-full pl-10 pr-4 py-2.5 bg-[#F7F9F6] border border-[#C8D4CA] rounded-xl text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
           />
         </div>
-
         {searchResults.length > 0 && (
-          <div className="absolute left-6 right-6 top-[104px] z-20 bg-white border border-[#E4E9F1] rounded-2xl shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
+          <div className="absolute left-6 right-6 top-[100px] z-20 bg-white border border-[#E1E8E2] rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-[#E1E8E2]">
             {searchResults.map((item) => (
-              <div
+              <button
                 key={item.id}
+                type="button"
                 onClick={() => applySearchResult(item)}
-                className="p-3.5 hover:bg-blue-50 cursor-pointer flex items-center justify-between transition"
+                className="w-full text-left p-3.5 hover:bg-[#EAF4ED] flex items-center justify-between cursor-pointer"
               >
                 <div>
-                  <div className="text-sm font-bold text-slate-900">
-                    {item.block} Block ({item.panchayat})
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    {item.district}, {item.state} •{' '}
-                    <span className="font-mono-num text-[11px]">
-                      {Number(item.lat).toFixed(2)}°N, {Number(item.lon).toFixed(2)}°E
-                    </span>
-                  </div>
+                  <div className="text-sm font-bold text-[#14241D]">{item.block} ({item.panchayat})</div>
+                  <div className="text-xs text-[#61746A]">{item.district}, {item.state}</div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-blue-600" />
-              </div>
+                <ArrowRight className="h-4 w-4 text-[#174B37]" />
+              </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* Cascading Dropdowns */}
-      <div className="mm-card p-6 sm:p-8 rounded-3xl space-y-6">
-        <h3 className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">
-          {lang === 'en' ? 'Hierarchical Cascading Selector' : 'पदानुक्रमित चयन सूची'}
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+      <div className="mm-card rounded-2xl p-6 sm:p-8 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {[
-            { label: lang === 'en' ? '1. State / UT' : '1. राज्य', value: selectedState, onChange: setSelectedState, opts: states.map((s) => ({ v: s, l: s })) },
-            { label: lang === 'en' ? '2. District' : '2. ज़िला', value: selectedDistrict, onChange: setSelectedDistrict, opts: districts.map((d) => ({ v: d, l: d })) },
-            { label: lang === 'en' ? '3. Block / Tehsil' : '3. ब्लॉक / तहसील', value: selectedBlock, onChange: setSelectedBlock, opts: blocks.map((b) => ({ v: b, l: b })) },
+            { label: '1. State / UT', value: selectedState, onChange: setSelectedState, opts: states.map((s) => ({ v: s, l: s })) },
+            { label: '2. District', value: selectedDistrict, onChange: setSelectedDistrict, opts: districts.map((d) => ({ v: d, l: d })) },
+            { label: '3. Block', value: selectedBlock, onChange: setSelectedBlock, opts: blocks.map((b) => ({ v: b, l: b })) },
           ].map((f) => (
             <div key={f.label}>
-              <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-                {f.label}
-              </label>
+              <label className="block text-[11px] font-bold text-[#61746A] uppercase tracking-wider mb-1">{f.label}</label>
               <select
-                className="w-full px-3.5 py-2.5 bg-[#F6F8FB] border border-[#CBD5E1] rounded-xl text-sm font-medium text-slate-900 focus:ring-2 focus:ring-blue-600 focus:bg-white focus:outline-none"
                 value={f.value}
                 onChange={(e) => f.onChange(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#F7F9F6] border border-[#C8D4CA] rounded-xl text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:outline-none"
               >
-                {f.opts.map((o) => (
-                  <option key={o.v} value={o.v}>{o.l}</option>
-                ))}
+                {f.opts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
               </select>
             </div>
           ))}
-
           <div>
-            <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-              {lang === 'en' ? '4. Gram Panchayat' : '4. ग्राम पंचायत'}
-            </label>
+            <label className="block text-[11px] font-bold text-[#61746A] uppercase tracking-wider mb-1">4. Village / Panchayat</label>
             <select
-              className="w-full px-3.5 py-2.5 bg-[#F6F8FB] border border-[#CBD5E1] rounded-xl text-sm font-medium text-slate-900 focus:ring-2 focus:ring-blue-600 focus:bg-white focus:outline-none"
               value={selectedPanchayatObj ? selectedPanchayatObj.id : ''}
-              onChange={(e) => {
-                const target = panchayats.find((p) => String(p.id) === e.target.value);
-                setSelectedPanchayatObj(target);
-              }}
+              onChange={(e) => setSelectedPanchayatObj(panchayats.find((p) => String(p.id) === e.target.value))}
+              className="w-full px-3.5 py-2.5 bg-[#F7F9F6] border border-[#C8D4CA] rounded-xl text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:outline-none"
             >
-              {panchayats.map((pan) => (
-                <option key={pan.id} value={pan.id}>{pan.name}</option>
-              ))}
+              {panchayats.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
         </div>
 
-        <div className="p-4 bg-blue-50/70 border border-blue-200/80 rounded-2xl flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs sm:text-sm text-blue-950 font-semibold">
-            <MapPin className="h-4 w-4 text-blue-600 flex-shrink-0" />
-            <span>
-              {selectedState} → {selectedDistrict} → {selectedBlock} → {selectedPanchayatObj?.name}
-            </span>
+        <div className="p-4 rounded-xl bg-[#EAF4ED] border border-[#C8DECE] flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#174B37]">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-4 w-4" />
+            <span>{selectedState} → {selectedDistrict} → {selectedBlock} → {selectedPanchayatObj?.name}</span>
           </div>
-          <div className="flex items-center gap-2 font-mono-num text-[11px]">
-            {selectedPanchayatObj?.lat && (
-              <span className="bg-white border border-blue-200 text-blue-800 px-2.5 py-0.5 rounded-full font-semibold">
-                {Number(selectedPanchayatObj.lat).toFixed(2)}°N, {Number(selectedPanchayatObj.lon).toFixed(2)}°E
-              </span>
-            )}
-            <span className="bg-blue-700 text-white px-2.5 py-0.5 rounded-full font-bold">
-              {selectedPanchayatObj?.block_id || 'BLK_00001'}
+          {selectedPanchayatObj?.lat && (
+            <span className="font-mono-num bg-white px-2.5 py-0.5 rounded-full border border-[#C8DECE]">
+              {Number(selectedPanchayatObj.lat).toFixed(2)}°N, {Number(selectedPanchayatObj.lon).toFixed(2)}°E
             </span>
-          </div>
+          )}
         </div>
 
-        <div className="flex flex-wrap gap-3 pt-1">
-          <button
-            onClick={handleApply}
-            className="flex items-center gap-2 px-6 py-2.5 bg-blue-700 hover:bg-blue-800 text-white font-bold text-sm rounded-xl shadow-xs transition cursor-pointer"
-          >
-            <Check className="h-4 w-4" />
-            {lang === 'en' ? 'Apply Location' : 'स्थान लागू करें'}
+        <div className="flex flex-wrap gap-3">
+          <button onClick={handleApply} className="mm-btn-primary px-6 py-2.5 rounded-xl text-sm font-bold inline-flex items-center gap-2 cursor-pointer">
+            <Check className="h-4 w-4" /> {lang === 'en' ? 'Apply Location' : 'लागू करें'}
           </button>
           <button
-            onClick={handleReset}
-            className="flex items-center gap-2 px-5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm border border-[#CBD5E1] rounded-xl transition cursor-pointer"
+            onClick={() => { setSelectedState('Madhya Pradesh'); setSelectedDistrict('Betul'); setSelectedBlock('Betul'); }}
+            className="mm-btn-secondary px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
           >
-            <RotateCcw className="h-4 w-4 text-slate-500" />
-            {lang === 'en' ? 'Reset' : 'रीसेट'}
+            <RotateCcw className="h-4 w-4" /> Reset
           </button>
           <button
             onClick={() => navigate('/map')}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#F6F8FB] hover:bg-slate-100 border border-[#E4E9F1] text-slate-800 font-semibold text-sm rounded-xl transition ml-auto cursor-pointer"
+            className="ml-auto px-5 py-2.5 rounded-xl bg-white border border-[#C8D4CA] text-[#14241D] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#F7F9F6] cursor-pointer"
           >
-            <MapIcon className="h-4 w-4 text-blue-600" />
-            {lang === 'en' ? 'Pick on Map' : 'नक्शे पर चुनें'}
+            <MapIcon className="h-4 w-4 text-[#3478B9]" /> Pick on Map
           </button>
         </div>
       </div>

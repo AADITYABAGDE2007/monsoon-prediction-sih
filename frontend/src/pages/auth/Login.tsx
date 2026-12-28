@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { sendOtp, verifyOtp } from '../../services/api';
+import { loginAccount, sendOtp, verifyOtp } from '../../services/api';
 import {
   Phone,
+  Lock,
   KeyRound,
   ArrowRight,
   ShieldCheck,
@@ -18,42 +19,60 @@ export default function Login() {
   const navigate = useNavigate();
   const searchParams = new URLSearchParams(useLocation().search);
   const isRegisteredSuccess = searchParams.get('registered') === 'true';
+  const defaultRoleParam = searchParams.get('role') === 'researcher' ? 'researcher' : 'farmer';
 
-  const { lang, setLang, location, setUser } = useApp();
+  const { lang, setLang, location, setSession } = useApp();
+
+  const [mode, setMode] = useState<'password' | 'otp'>('password');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
 
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [otpStep, setOtpStep] = useState<'phone' | 'code'>('phone');
+  const [otpRole, setOtpRole] = useState<'farmer' | 'researcher'>(defaultRoleParam);
+  const [demoHint, setDemoHint] = useState<string | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [demoHint, setDemoHint] = useState<string | null>('Demo OTP: 7722 or 123456');
-  const [farmerName, setFarmerName] = useState('Kisan User');
 
   useEffect(() => {
     const prefill = localStorage.getItem('mm_prefill_phone');
-    const name = localStorage.getItem('mm_prefill_name');
-    if (prefill) setPhone(prefill);
-    if (name) setFarmerName(name);
+    if (prefill) {
+      setIdentifier(prefill);
+      setPhone(prefill);
+    }
   }, []);
 
-  const toggleLanguage = () => setLang(lang === 'en' ? 'hi' : 'en');
+  const redirectForRole = (role: string) => {
+    navigate(role === 'researcher' || role === 'admin' ? '/researcher' : '/dashboard');
+  };
 
-  const handleSendOtp = async (e: React.FormEvent) => {
+  const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (phone.length < 10) {
-      setError(lang === 'en' ? 'Please enter a valid 10-digit mobile number.' : 'कृपया मान्य 10-अंकीय मोबाइल नंबर दर्ज करें।');
-      return;
-    }
-
     setLoading(true);
     setError(null);
     try {
-      const res = await sendOtp(phone);
-      setStep('otp');
-      setDemoHint(`Demo OTP: ${res.test_otp || '7722'}`);
-    } catch {
-      setStep('otp');
-      setDemoHint('Demo OTP: 7722 or 123456');
+      const res = await loginAccount(identifier.trim(), password);
+      setSession(res.user, res.access_token, res.refresh_token);
+      redirectForRole(res.user?.role || 'farmer');
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || 'Invalid mobile/email or password.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await sendOtp(phone.trim());
+      setOtpStep('code');
+      setDemoHint(`Prototype Demo OTP: ${res.test_otp} (no real SMS sent)`);
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || 'Demo OTP is unavailable. Please use password sign in.');
     } finally {
       setLoading(false);
     }
@@ -61,114 +80,120 @@ export default function Login() {
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!otp.trim()) {
-      setError(lang === 'en' ? 'Please enter OTP.' : 'कृपया OTP दर्ज करें।');
-      return;
-    }
-
     setLoading(true);
     setError(null);
-    const cleanOtp = otp.trim();
-
     try {
-      const res = await verifyOtp(phone, cleanOtp, farmerName, location.id || 1);
-      if (res && res.access_token) {
-        localStorage.setItem('mm_token', res.access_token);
-        setUser(res.user || { id: 1, phone, name: farmerName });
-        navigate('/dashboard');
-        return;
-      }
-      throw new Error('Verification failed');
+      const name = localStorage.getItem('mm_prefill_name') || (otpRole === 'researcher' ? 'Researcher' : 'Kisan User');
+      const res = await verifyOtp(phone.trim(), otp.trim(), name, location.id || 1, otpRole);
+      setSession(res.user, res.access_token, res.refresh_token);
+      redirectForRole(res.user?.role || otpRole);
     } catch (err: any) {
-      if (['7722', '123456', '9999', '0000', '1111', '772291'].includes(cleanOtp)) {
-        const fallbackUser = { id: 1, phone, name: farmerName, location_id: location.id || 1 };
-        localStorage.setItem('mm_token', 'demo_verified_session_token');
-        setUser(fallbackUser);
-        navigate('/dashboard');
-        return;
-      }
-      setError(err?.response?.data?.detail || (lang === 'en' ? 'Invalid OTP. Please enter 7722 or 123456.' : 'अमान्य OTP। कृपया 7722 या 123456 दर्ज करें।'));
+      setError(err?.response?.data?.detail || 'Invalid OTP code.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen mm-hero-surface flex flex-col justify-center items-center py-12 px-4 sm:px-6 relative">
-      {/* Top Bar */}
-      <div className="absolute top-5 left-5 right-5 flex items-center justify-between max-w-6xl mx-auto">
-        <Link to="/" className="flex items-center gap-2 group">
-          <div className="bg-gradient-to-br from-blue-700 to-blue-500 p-2 rounded-xl shadow-sm">
+    <div className="min-h-screen mm-hero-surface flex flex-col justify-center items-center py-12 px-4 relative">
+      <div className="absolute top-5 left-5 right-5 max-w-6xl mx-auto flex items-center justify-between">
+        <Link to="/" className="flex items-center gap-2">
+          <div className="bg-[#174B37] p-2 rounded-xl">
             <CloudRain className="h-4 w-4 text-white" />
           </div>
-          <span className="text-base font-extrabold text-slate-900">MonsoonMitra</span>
+          <span className="text-base font-extrabold text-[#14241D]">Monsoon Mitra</span>
         </Link>
         <button
-          onClick={toggleLanguage}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 border border-[#E4E9F1] text-slate-700 shadow-xs cursor-pointer"
+          onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#E1E8E2] text-[#14241D] cursor-pointer"
         >
-          <Globe className="h-3.5 w-3.5 text-blue-600" />
+          <Globe className="h-3.5 w-3.5 text-[#3478B9]" />
           <span>{lang === 'en' ? 'हिंदी' : 'English'}</span>
         </button>
       </div>
 
-      <div className="max-w-md w-full space-y-6 mm-card p-8 sm:p-10 rounded-3xl">
-        <div className="text-center">
-          <div className="inline-flex p-3 rounded-2xl bg-blue-50 border border-blue-100 text-blue-700 mb-3">
-            <ShieldCheck className="h-7 w-7" />
+      <div className="max-w-md w-full mm-card p-8 rounded-2xl space-y-5">
+        <div className="text-center space-y-1">
+          <div className="inline-flex p-3 rounded-2xl bg-[#EAF4ED] text-[#174B37] border border-[#C8DECE] mb-1">
+            <ShieldCheck className="h-6 w-6" />
           </div>
-          <h2 className="text-2xl font-extrabold text-slate-900">
-            {lang === 'en' ? 'Kisan Login' : 'किसान लॉगिन'}
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            {step === 'phone'
-              ? lang === 'en'
-                ? 'Sign in to access your block forecast, crop advisory & alerts'
-                : 'डैशबोर्ड और अलर्ट देखने के लिए OTP से लॉगिन करें'
-              : lang === 'en'
-              ? `Enter verification code for ${phone}`
-              : `${phone} के लिए OTP कोड दर्ज करें`}
+          <h1 className="text-2xl font-extrabold text-[#14241D]">
+            {lang === 'en' ? 'Sign In to Monsoon Mitra' : 'मानसून मित्र में लॉगिन करें'}
+          </h1>
+          <p className="text-xs text-[#61746A]">
+            {lang === 'en'
+              ? 'Secure access for Farmers and Researchers'
+              : 'किसानों और शोधकर्ताओं के लिए सुरक्षित लॉगिन'}
           </p>
         </div>
 
+        {/* Auth mode toggle */}
+        <div className="grid grid-cols-2 bg-[#F0F4F1] p-1 rounded-xl border border-[#E1E8E2] text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => { setMode('password'); setError(null); }}
+            className={`py-2 rounded-lg transition cursor-pointer ${
+              mode === 'password' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
+            }`}
+          >
+            {lang === 'en' ? 'Password Login' : 'पासवर्ड लॉगिन'}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode('otp'); setError(null); }}
+            className={`py-2 rounded-lg transition cursor-pointer ${
+              mode === 'otp' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
+            }`}
+          >
+            {lang === 'en' ? 'Demo OTP Mode' : 'डेमो OTP मोड'}
+          </button>
+        </div>
+
         {isRegisteredSuccess && (
-          <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold border border-emerald-200 flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 flex-shrink-0" />
-            <span>
-              {lang === 'en' ? 'Registration saved! Send OTP to continue.' : 'पंजीकरण पूरा हुआ! आगे बढ़ने के लिए OTP भेजें।'}
-            </span>
+          <div className="p-3 rounded-xl bg-[#EAF4ED] border border-[#C8DECE] text-[#174B37] text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+            <span>Registration completed. Please sign in to continue.</span>
           </div>
         )}
 
         {error && (
-          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+          <div className="p-3 rounded-xl bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] text-xs font-semibold">
             {error}
           </div>
         )}
 
-        {demoHint && (
-          <div className="p-3 rounded-xl bg-blue-50 text-blue-800 text-xs font-semibold border border-blue-200/80 flex items-center gap-2">
-            <Info className="h-4 w-4 text-blue-600 flex-shrink-0" />
-            <span>{demoHint} (Prototype OTP flow — no real SMS sent)</span>
-          </div>
-        )}
-
-        {step === 'phone' ? (
-          <form className="space-y-4" onSubmit={handleSendOtp}>
+        {mode === 'password' ? (
+          <form onSubmit={handlePasswordLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                {lang === 'en' ? 'Mobile Number (10 Digits)' : 'मोबाइल नंबर (10 अंक)'}
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#3B4F45] mb-1">
+                {lang === 'en' ? 'Mobile Number or Email' : 'मोबाइल नंबर या ईमेल'}
               </label>
               <div className="relative">
-                <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <Phone className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3.5" />
                 <input
-                  type="tel"
+                  type="text"
                   required
-                  maxLength={10}
-                  className="rounded-xl block w-full pl-10 pr-3 py-3 bg-[#F6F8FB] border border-[#CBD5E1] text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-600 focus:bg-white focus:outline-none text-sm font-semibold font-mono-num"
-                  placeholder="9876543210"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="9876543210 or name@org.in"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#3B4F45] mb-1">
+                {lang === 'en' ? 'Password' : 'पासवर्ड'}
+              </label>
+              <div className="relative">
+                <Lock className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3.5" />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
@@ -176,66 +201,120 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex justify-center py-3.5 px-4 text-sm font-bold rounded-xl text-white bg-blue-700 hover:bg-blue-800 transition shadow-sm items-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="w-full mm-btn-primary py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              {loading
-                ? lang === 'en' ? 'Sending...' : 'भेजा जा रहा है...'
-                : lang === 'en' ? 'Continue to OTP' : 'OTP दर्ज करें'}
+              <span>{loading ? 'Signing in...' : lang === 'en' ? 'Sign In' : 'लॉगिन करें'}</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </form>
+        ) : otpStep === 'phone' ? (
+          <form onSubmit={handleSendOtp} className="space-y-4">
+            <div className="p-3 rounded-xl bg-[#EBF3FA] border border-[#C5DCEF] text-[#245A8E] text-xs flex items-start gap-2">
+              <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
+              <span>Prototype OTP mode (server-validated code only). Disabled when production SMS auth is enforced.</span>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#3B4F45] mb-1">
+                {lang === 'en' ? 'Account Role' : 'खाते की भूमिका'}
+              </label>
+              <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setOtpRole('farmer')}
+                  className={`py-2 rounded-xl border cursor-pointer ${
+                    otpRole === 'farmer' ? 'bg-[#EAF4ED] border-[#174B37] text-[#174B37]' : 'bg-white border-[#E1E8E2] text-[#61746A]'
+                  }`}
+                >
+                  Farmer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOtpRole('researcher')}
+                  className={`py-2 rounded-xl border cursor-pointer ${
+                    otpRole === 'researcher' ? 'bg-[#EBF3FA] border-[#3478B9] text-[#245A8E]' : 'bg-white border-[#E1E8E2] text-[#61746A]'
+                  }`}
+                >
+                  Researcher
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#3B4F45] mb-1">
+                Mobile Number
+              </label>
+              <div className="relative">
+                <Phone className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3.5" />
+                <input
+                  type="tel"
+                  required
+                  maxLength={12}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                  placeholder="9876543210"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-sm font-mono-num text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full mm-btn-primary py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <span>{loading ? 'Requesting...' : 'Get Demo OTP'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
         ) : (
-          <form className="space-y-4" onSubmit={handleVerifyOtp}>
+          <form onSubmit={handleVerifyOtp} className="space-y-4">
+            {demoHint && (
+              <div className="p-3 rounded-xl bg-[#EAF4ED] border border-[#C8DECE] text-[#174B37] text-xs font-semibold">
+                {demoHint}
+              </div>
+            )}
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                {lang === 'en' ? 'Enter 4 or 6-Digit OTP' : 'OTP दर्ज करें'}
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#3B4F45] mb-1">
+                6-Digit Verification Code
               </label>
               <div className="relative">
-                <KeyRound className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <KeyRound className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3.5" />
                 <input
                   type="text"
                   required
                   maxLength={6}
-                  className="rounded-xl block w-full pl-10 pr-3 py-3 bg-[#F6F8FB] border border-[#CBD5E1] text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-600 focus:bg-white focus:outline-none text-base tracking-widest font-mono-num font-bold"
-                  placeholder="7722"
                   value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="772291"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-base tracking-widest font-mono-num font-bold text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
-
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex justify-center py-3.5 px-4 text-sm font-bold rounded-xl text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm items-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="w-full mm-btn-primary py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              {loading
-                ? lang === 'en' ? 'Verifying...' : 'सत्यापित हो रहा है...'
-                : lang === 'en' ? 'Verify & Open Dashboard' : 'सत्यापित करें और डैशबोर्ड खोलें'}
+              <span>{loading ? 'Verifying...' : 'Verify & Sign In'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
-
             <button
               type="button"
-              onClick={() => {
-                setStep('phone');
-                setError(null);
-              }}
-              className="w-full text-xs text-slate-500 hover:text-slate-900 font-semibold text-center cursor-pointer"
+              onClick={() => { setOtpStep('phone'); setError(null); }}
+              className="w-full text-xs text-[#61746A] hover:text-[#14241D] font-semibold cursor-pointer"
             >
-              {lang === 'en' ? 'Change Mobile Number' : 'मोबाइल नंबर बदलें'}
+              Change mobile number
             </button>
           </form>
         )}
 
-        <div className="pt-4 border-t border-slate-100 text-center">
-          <p className="text-xs text-slate-500">
-            {lang === 'en' ? 'New here?' : 'क्या आपका खाता नहीं है?'}{' '}
-            <Link to="/register" className="text-blue-700 hover:text-blue-800 font-bold hover:underline inline-flex items-center gap-1 ml-1">
-              <UserPlus className="h-3 w-3" />
-              <span>{lang === 'en' ? 'Register Village & Block' : 'यहाँ पंजीकरण करें'}</span>
-            </Link>
-          </p>
+        <div className="pt-4 border-t border-[#E1E8E2] text-center text-xs text-[#61746A]">
+          {lang === 'en' ? 'New to Monsoon Mitra?' : 'नया खाता बनाना है?'}{' '}
+          <Link to="/register" className="text-[#174B37] font-bold hover:underline inline-flex items-center gap-1 ml-1">
+            <UserPlus className="h-3 w-3" />
+            <span>{lang === 'en' ? 'Create Account' : 'पंजीकरण करें'}</span>
+          </Link>
         </div>
       </div>
     </div>

@@ -6,10 +6,13 @@ import {
   fetchDistricts,
   fetchBlocks,
   fetchPanchayats,
+  registerAccount,
 } from '../../services/api';
 import {
   Phone,
   User as UserIcon,
+  Mail,
+  Lock,
   MapPin,
   ArrowRight,
   CheckCircle2,
@@ -20,13 +23,14 @@ import {
 
 export default function Register() {
   const navigate = useNavigate();
-  const { lang, setLang, setLocation } = useApp();
+  const { lang, setLang, setLocation, setSession } = useApp();
   const [step, setStep] = useState(1);
 
-  const toggleLanguage = () => setLang(lang === 'en' ? 'hi' : 'en');
-
+  const [role, setRole] = useState<'farmer' | 'researcher'>('farmer');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   const [states, setStates] = useState<string[]>([]);
   const [districts, setDistricts] = useState<string[]>([]);
@@ -52,52 +56,62 @@ export default function Register() {
 
   useEffect(() => {
     if (!selectedState) return;
-    fetchDistricts(selectedState)
-      .then((res: string[]) => {
-        setDistricts(res || []);
-        setSelectedDistrict(res?.[0] || '');
-      })
-      .catch(console.error);
+    fetchDistricts(selectedState).then((res: string[]) => {
+      setDistricts(res || []);
+      setSelectedDistrict(res?.[0] || '');
+    });
   }, [selectedState]);
 
   useEffect(() => {
     if (!selectedDistrict) return;
-    fetchBlocks(selectedDistrict)
-      .then((res: string[]) => {
-        setBlocks(res || []);
-        setSelectedBlock(res?.[0] || '');
-      })
-      .catch(console.error);
+    fetchBlocks(selectedDistrict).then((res: string[]) => {
+      setBlocks(res || []);
+      setSelectedBlock(res?.[0] || '');
+    });
   }, [selectedDistrict]);
 
   useEffect(() => {
     if (!selectedBlock) return;
-    fetchPanchayats(selectedBlock)
-      .then((res: any[]) => {
-        setPanchayats(res || []);
-        setSelectedPanchayatObj(res?.[0] || null);
-      })
-      .catch(console.error);
+    fetchPanchayats(selectedBlock).then((res: any[]) => {
+      setPanchayats(res || []);
+      setSelectedPanchayatObj(res?.[0] || null);
+    });
   }, [selectedBlock]);
 
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setError(lang === 'en' ? 'Please enter full name.' : 'कृपया अपना नाम दर्ज करें।');
+    if (name.trim().length < 2) {
+      setError('Enter your full name.');
       return;
     }
-    if (phone.length < 10) {
-      setError(lang === 'en' ? 'Please enter a valid 10-digit mobile number.' : 'कृपया 10 अंकों का मान्य मोबाइल नंबर दर्ज करें।');
+    if (!/^\d{10,15}$/.test(phone.trim())) {
+      setError('Enter a valid 10–15 digit mobile number.');
+      return;
+    }
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+      setError('Password must be 8+ characters and include letters and numbers.');
       return;
     }
     setError(null);
     setStep(2);
   };
 
-  const handleRegisterComplete = (e: React.FormEvent) => {
+  const handleComplete = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError(null);
     try {
+      const locId = selectedPanchayatObj?.id || 1;
+      const res = await registerAccount({
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim() || undefined,
+        password,
+        role,
+        preferred_language: lang,
+        location_id: locId,
+      });
+
       if (selectedPanchayatObj) {
         setLocation({
           id: selectedPanchayatObj.id,
@@ -106,209 +120,210 @@ export default function Register() {
           block: selectedBlock,
           panchayat: selectedPanchayatObj.name,
           block_id: selectedPanchayatObj.block_id,
-          lat: selectedPanchayatObj.lat ?? 21.9,
-          lon: selectedPanchayatObj.lon ?? 77.9,
+          lat: selectedPanchayatObj.lat ?? 15.56,
+          lon: selectedPanchayatObj.lon ?? 79.51,
         });
       }
-      localStorage.setItem('mm_prefill_phone', phone);
-      localStorage.setItem('mm_prefill_name', name);
-      navigate('/login?registered=true');
-    } catch {
-      setError('Registration failed. Please try again.');
+      localStorage.setItem('mm_prefill_phone', phone.trim());
+      localStorage.setItem('mm_prefill_name', name.trim());
+      setSession(res.user, res.access_token, res.refresh_token);
+      navigate(role === 'researcher' ? '/researcher' : '/dashboard');
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || 'Could not create account. Check your details and try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen mm-hero-surface flex flex-col justify-center items-center py-12 px-4 sm:px-6 relative">
-      <div className="absolute top-5 left-5 right-5 flex items-center justify-between max-w-6xl mx-auto">
+    <div className="min-h-screen mm-hero-surface flex flex-col justify-center items-center py-12 px-4 relative">
+      <div className="absolute top-5 left-5 right-5 max-w-6xl mx-auto flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
-          <div className="bg-gradient-to-br from-blue-700 to-blue-500 p-2 rounded-xl shadow-sm">
+          <div className="bg-[#174B37] p-2 rounded-xl">
             <CloudRain className="h-4 w-4 text-white" />
           </div>
-          <span className="text-base font-extrabold text-slate-900">MonsoonMitra</span>
+          <span className="text-base font-extrabold text-[#14241D]">Monsoon Mitra</span>
         </Link>
         <button
-          onClick={toggleLanguage}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 border border-[#E4E9F1] text-slate-700 shadow-xs cursor-pointer"
+          onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#E1E8E2] text-[#14241D] cursor-pointer"
         >
-          <Globe className="h-3.5 w-3.5 text-blue-600" />
+          <Globe className="h-3.5 w-3.5 text-[#3478B9]" />
           <span>{lang === 'en' ? 'हिंदी' : 'English'}</span>
         </button>
       </div>
 
-      <div className="max-w-md w-full space-y-6 mm-card p-8 sm:p-10 rounded-3xl">
-        <div className="text-center">
-          <div className="inline-flex p-3 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 mb-3">
-            <MapPin className="h-7 w-7" />
+      <div className="max-w-md w-full mm-card p-8 rounded-2xl space-y-5">
+        <div className="text-center space-y-1">
+          <div className="inline-flex p-3 rounded-2xl bg-[#EAF4ED] text-[#174B37] border border-[#C8DECE] mb-1">
+            <MapPin className="h-6 w-6" />
           </div>
-          <h2 className="text-2xl font-extrabold text-slate-900">
-            {step === 1
-              ? lang === 'en' ? 'Farmer Registration' : 'नया किसान पंजीकरण'
-              : lang === 'en' ? 'Select Village & Block' : 'अपना गाँव व ब्लॉक चुनें'}
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            {step === 1
-              ? lang === 'en'
-                ? 'Enter your name and mobile number to personalize alerts'
-                : 'मौसम अलर्ट पाने के लिए नाम एवं मोबाइल नंबर दर्ज करें'
-              : lang === 'en'
-              ? 'Lock onto your exact Panchayat coordinates (1,646 locations)'
-              : 'अपने खेत का सटीक स्थान चुनें'}
+          <h1 className="text-2xl font-extrabold text-[#14241D]">
+            {step === 1 ? 'Create Your Account' : 'Select Primary Block'}
+          </h1>
+          <p className="text-xs text-[#61746A]">
+            {step === 1 ? 'Choose Farmer or Researcher role with password security' : 'Personalize forecasts to your exact coordinates'}
           </p>
         </div>
 
-        {/* Step Indicator */}
         <div className="flex items-center justify-center gap-2">
-          <div className={`h-2 rounded-full transition-all ${step === 1 ? 'w-8 bg-blue-700' : 'w-2 bg-slate-200'}`} />
-          <div className={`h-2 rounded-full transition-all ${step === 2 ? 'w-8 bg-blue-700' : 'w-2 bg-slate-200'}`} />
+          <div className={`h-1.5 rounded-full transition-all ${step === 1 ? 'w-8 bg-[#174B37]' : 'w-2 bg-[#C8D4CA]'}`} />
+          <div className={`h-1.5 rounded-full transition-all ${step === 2 ? 'w-8 bg-[#174B37]' : 'w-2 bg-[#C8D4CA]'}`} />
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+          <div className="p-3 rounded-xl bg-[#FEF3F2] border border-[#FECDCA] text-[#B42318] text-xs font-semibold">
             {error}
           </div>
         )}
 
         {step === 1 ? (
-          <form className="space-y-4" onSubmit={handleNext}>
+          <form onSubmit={handleNext} className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setRole('farmer')}
+                className={`py-2.5 rounded-xl border cursor-pointer ${
+                  role === 'farmer' ? 'bg-[#EAF4ED] border-[#174B37] text-[#174B37]' : 'bg-white border-[#E1E8E2] text-[#61746A]'
+                }`}
+              >
+                Farmer Account
+              </button>
+              <button
+                type="button"
+                onClick={() => setRole('researcher')}
+                className={`py-2.5 rounded-xl border cursor-pointer ${
+                  role === 'researcher' ? 'bg-[#EBF3FA] border-[#3478B9] text-[#245A8E]' : 'bg-white border-[#E1E8E2] text-[#61746A]'
+                }`}
+              >
+                Researcher Account
+              </button>
+            </div>
+
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                {lang === 'en' ? 'Farmer Name' : 'किसान का पूरा नाम'}
-              </label>
+              <label className="block text-[11px] font-bold uppercase text-[#3B4F45] mb-1">Full Name</label>
               <div className="relative">
-                <UserIcon className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <UserIcon className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3" />
                 <input
                   type="text"
                   required
-                  className="rounded-xl block w-full pl-10 pr-3 py-3 bg-[#F6F8FB] border border-[#CBD5E1] text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-600 focus:bg-white focus:outline-none text-sm"
-                  placeholder={lang === 'en' ? 'e.g. Ramesh Patel' : 'उदा. रमेश पटेल'}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                  placeholder="Ramesh Patel"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                {lang === 'en' ? 'Mobile Number (10 Digits)' : 'मोबाइल नंबर (10 अंक)'}
-              </label>
+              <label className="block text-[11px] font-bold uppercase text-[#3B4F45] mb-1">Mobile Number</label>
               <div className="relative">
-                <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <Phone className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3" />
                 <input
                   type="tel"
                   required
-                  maxLength={10}
-                  className="rounded-xl block w-full pl-10 pr-3 py-3 bg-[#F6F8FB] border border-[#CBD5E1] text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-600 focus:bg-white focus:outline-none text-sm font-mono-num"
-                  placeholder="9876543210"
+                  maxLength={12}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                  placeholder="9876543210"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-sm font-mono-num text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#3B4F45] mb-1">Email (optional)</label>
+              <div className="relative">
+                <Mail className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#3B4F45] mb-1">Password (8+ chars, letters &amp; numbers)</label>
+              <div className="relative">
+                <Lock className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3" />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Create strong password"
+                  className="w-full pl-10 pr-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
 
             <button
               type="submit"
-              className="w-full flex justify-center py-3.5 px-4 text-sm font-bold rounded-xl text-white bg-blue-700 hover:bg-blue-800 transition shadow-sm items-center gap-2 cursor-pointer"
+              className="w-full mm-btn-primary py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>{lang === 'en' ? 'Next: Select Location' : 'आगे बढ़ें: स्थान चुनें'}</span>
+              <span>Next: Select Location</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
         ) : (
-          <form className="space-y-4" onSubmit={handleRegisterComplete}>
+          <form onSubmit={handleComplete} className="space-y-3.5">
             {[
-              {
-                label: lang === 'en' ? '1. State' : '1. राज्य',
-                value: selectedState,
-                onChange: setSelectedState,
-                options: states.map((s) => ({ value: s, label: s })),
-              },
-              {
-                label: lang === 'en' ? '2. District' : '2. ज़िला',
-                value: selectedDistrict,
-                onChange: setSelectedDistrict,
-                options: districts.map((d) => ({ value: d, label: d })),
-              },
-              {
-                label: lang === 'en' ? '3. Block (Tehsil)' : '3. ब्लॉक / तहसील',
-                value: selectedBlock,
-                onChange: setSelectedBlock,
-                options: blocks.map((b) => ({ value: b, label: b })),
-              },
-            ].map((field) => (
-              <div key={field.label}>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  {field.label}
-                </label>
+              { label: 'State / UT', value: selectedState, onChange: setSelectedState, opts: states.map((s) => ({ v: s, l: s })) },
+              { label: 'District', value: selectedDistrict, onChange: setSelectedDistrict, opts: districts.map((d) => ({ v: d, l: d })) },
+              { label: 'Block', value: selectedBlock, onChange: setSelectedBlock, opts: blocks.map((b) => ({ v: b, l: b })) },
+            ].map((f) => (
+              <div key={f.label}>
+                <label className="block text-[11px] font-bold uppercase text-[#3B4F45] mb-1">{f.label}</label>
                 <select
-                  className="w-full px-3 py-2.5 bg-[#F6F8FB] border border-[#CBD5E1] rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-600 focus:bg-white focus:outline-none"
-                  value={field.value}
-                  onChange={(e) => field.onChange(e.target.value)}
+                  value={f.value}
+                  onChange={(e) => f.onChange(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:outline-none"
                 >
-                  {field.options.map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
+                  {f.opts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
                 </select>
               </div>
             ))}
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                {lang === 'en' ? '4. Gram Panchayat' : '4. ग्राम पंचायत'}
-              </label>
+              <label className="block text-[11px] font-bold uppercase text-[#3B4F45] mb-1">Village / Panchayat</label>
               <select
-                className="w-full px-3 py-2.5 bg-[#F6F8FB] border border-[#CBD5E1] rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-600 focus:bg-white focus:outline-none"
                 value={selectedPanchayatObj ? selectedPanchayatObj.id : ''}
-                onChange={(e) => {
-                  const p = panchayats.find((item) => String(item.id) === e.target.value);
-                  setSelectedPanchayatObj(p);
-                }}
+                onChange={(e) => setSelectedPanchayatObj(panchayats.find((p) => String(p.id) === e.target.value))}
+                className="w-full px-3 py-2.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:outline-none"
               >
-                {panchayats.map((pan) => (
-                  <option key={pan.id} value={pan.id}>{pan.name}</option>
-                ))}
+                {panchayats.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
 
-            {selectedPanchayatObj?.lat && (
-              <div className="text-[11px] font-mono-num text-blue-700 bg-blue-50 border border-blue-100 px-3 py-2 rounded-xl flex items-center justify-between">
-                <span>Locked coordinates:</span>
-                <span className="font-bold">
-                  {Number(selectedPanchayatObj.lat).toFixed(2)}°N, {Number(selectedPanchayatObj.lon).toFixed(2)}°E
-                </span>
-              </div>
-            )}
-
-            <div className="flex gap-2.5 pt-1">
+            <div className="flex gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="w-1/3 py-3 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition cursor-pointer"
+                className="w-1/3 py-2.5 rounded-xl mm-btn-secondary text-xs font-bold cursor-pointer"
               >
-                {lang === 'en' ? 'Back' : 'पीछे'}
+                Back
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl mm-btn-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                <span>{loading ? 'Saving...' : lang === 'en' ? 'Complete Registration' : 'पंजीकरण पूरा करें'}</span>
+                <span>{loading ? 'Creating...' : 'Create Account'}</span>
               </button>
             </div>
           </form>
         )}
 
-        <div className="pt-4 border-t border-slate-100 text-center">
-          <p className="text-xs text-slate-500">
-            {lang === 'en' ? 'Already registered?' : 'पहले से खाता है?'}{' '}
-            <Link to="/login" className="text-blue-700 hover:text-blue-800 font-bold hover:underline inline-flex items-center gap-1 ml-1">
-              <LogIn className="h-3 w-3" />
-              <span>{lang === 'en' ? 'Login via OTP' : 'OTP से लॉगिन करें'}</span>
-            </Link>
-          </p>
+        <div className="pt-4 border-t border-[#E1E8E2] text-center text-xs text-[#61746A]">
+          Already have an account?{' '}
+          <Link to="/login" className="text-[#174B37] font-bold hover:underline inline-flex items-center gap-1 ml-1">
+            <LogIn className="h-3 w-3" />
+            <span>Sign In</span>
+          </Link>
         </div>
       </div>
     </div>

@@ -1,29 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  --mm-canvas: #f6f8fb;
+  /* Requested Monsoon Mitra Brand Palette */
+  --mm-primary: #174b37;       /* Deep Forest Green */
+  --mm-primary-hover: #123c2c;
+  --mm-mint: #eaf4ed;          /* Natural Mint */
+  --mm-accent: #3478b9;        /* Rain Blue */
+  --mm-warning: #e5a33d;       /* Warm Amber */
+  --mm-bg: #f7f9f6;            /* Soft Off-white */
+
   --mm-surface: #ffffff;
-  --mm-surface-muted: #f0f4f9;
-  --mm-border: #e4e9f1;
-  --mm-border-strong: #cbd5e1;
-  --mm-ink: #0f172a;
-  --mm-ink-secondary: #334155;
-  --mm-ink-muted: #64748b;
-  --mm-cobalt: #1d4ed8;
-  --mm-cobalt-soft: #eff6ff;
-  --mm-emerald: #059669;
-  --mm-emerald-soft: #ecfdf5;
-  --mm-amber: #d97706;
-  --mm-amber-soft: #fffbeb;
-  --mm-crimson: #dc2626;
-  --mm-crimson-soft: #fef2f2;
-  --mm-indigo: #4338ca;
-  --mm-indigo-soft: #eef2ff;
+  --mm-border: #e1e8e2;
+  --mm-border-strong: #c8d4ca;
+  --mm-ink: #14241d;
+  --mm-ink-secondary: #3b4f45;
+  --mm-ink-muted: #61746a;
+  --mm-danger: #b42318;
+  --mm-danger-soft: #fef3f2;
 }
 
 @layer base {
   html {
-    background-color: var(--mm-canvas);
+    background-color: var(--mm-bg);
     color: var(--mm-ink);
     font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -31,7 +29,7 @@
   }
 
   body {
-    background-color: var(--mm-canvas);
+    background-color: var(--mm-bg);
     color: var(--mm-ink);
     margin: 0;
   }
@@ -45,67 +43,74 @@
 .mm-card {
   background-color: #ffffff;
   border: 1px solid var(--mm-border);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -18px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 1px 2px rgba(23, 75, 55, 0.03), 0 6px 20px -16px rgba(23, 75, 55, 0.14);
 }
 
 .mm-card-hover {
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
 .mm-card-hover:hover {
-  border-color: #cdd7e6;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 16px 32px -20px rgba(29, 78, 216, 0.18);
+  border-color: #b7cbbd;
+  box-shadow: 0 2px 6px rgba(23, 75, 55, 0.05), 0 12px 24px -18px rgba(23, 75, 55, 0.18);
   transform: translateY(-1px);
 }
 
 .mm-glass {
-  background-color: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .mm-hero-surface {
-  background:
-    radial-gradient(900px 420px at 88% 8%, rgba(219, 234, 254, 0.72), transparent 62%),
-    radial-gradient(760px 380px at 10% 18%, rgba(209, 250, 229, 0.45), transparent 58%),
-    linear-gradient(180deg, #ffffff 0%, #f7f9fc 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f3f7f4 100%);
 }
 
-.mm-num {
-  font-variant-numeric: tabular-nums;
-}
-
+.mm-num,
 .font-mono-num {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-/* Clean custom scrollbars for light theme */
+.mm-btn-primary {
+  background-color: var(--mm-primary);
+  color: #ffffff;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.mm-btn-primary:hover {
+  background-color: var(--mm-primary-hover);
+}
+
+.mm-btn-secondary {
+  background-color: var(--mm-mint);
+  color: var(--mm-primary);
+  border: 1px solid #cce0d1;
+  transition: background-color 150ms ease;
+}
+.mm-btn-secondary:hover {
+  background-color: #dceddf;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #eff3ef;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #c2d0c5;
   border-radius: 9999px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #9eb3a3;
 }
 
-/* Leaflet popup polish */
 .leaflet-popup-content-wrapper {
-  border-radius: 16px !important;
-  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.18) !important;
-  border: 1px solid #e4e9f1 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 10px 28px -12px rgba(20, 36, 29, 0.2) !important;
+  border: 1px solid var(--mm-border) !important;
 }
-
 .leaflet-popup-content {
   margin: 12px 14px !important;
 }

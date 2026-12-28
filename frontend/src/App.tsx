@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import TopNavbar from './components/layout/TopNavbar';
@@ -6,56 +6,106 @@ import AppSidebar from './components/layout/AppSidebar';
 import Footer from './components/layout/Footer';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 
-// Public Pages
-import LandingPage from './pages/LandingPage';
-import Register from './pages/auth/Register';
-import Login from './pages/auth/Login';
+// Route-level code splitting for fast initial load
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const Register = lazy(() => import('./pages/auth/Register'));
+const Login = lazy(() => import('./pages/auth/Login'));
 
-// Protected Core Platform Pages
-import Dashboard from './pages/Dashboard';
-import LocationSelection from './pages/LocationSelection';
-import HyperlocalMap from './pages/HyperlocalMap';
-import ForecastPage from './pages/ForecastPage';
-import CropAdvisoryPage from './pages/CropAdvisoryPage';
-import HistoricalAnalysis from './pages/HistoricalAnalysis';
-import ClimateSignalsPage from './pages/ClimateSignalsPage';
-import AlertsCenter from './pages/AlertsCenter';
-import MethodologyPage from './pages/MethodologyPage';
-import SettingsPage from './pages/SettingsPage';
-import Explainability from './pages/Explainability';
+// Farmer & Shared Platform Pages
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const LocationSelection = lazy(() => import('./pages/LocationSelection'));
+const OnsetPage = lazy(() => import('./pages/OnsetPage'));
+const ForecastPage = lazy(() => import('./pages/ForecastPage'));
+const BreakPage = lazy(() => import('./pages/BreakPage'));
+const CropAdvisoryPage = lazy(() => import('./pages/CropAdvisoryPage'));
+const AlertsCenter = lazy(() => import('./pages/AlertsCenter'));
+const HyperlocalMap = lazy(() => import('./pages/HyperlocalMap'));
+const HistoricalAnalysis = lazy(() => import('./pages/HistoricalAnalysis'));
+const ClimateSignalsPage = lazy(() => import('./pages/ClimateSignalsPage'));
+const MethodologyPage = lazy(() => import('./pages/MethodologyPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const Explainability = lazy(() => import('./pages/Explainability'));
+
+// Researcher / Government Monitoring Console
+const ResearchOverview = lazy(() => import('./pages/researcher/ResearchOverview'));
+const ModelPerformance = lazy(() => import('./pages/researcher/ModelPerformance'));
+const DataQualityPage = lazy(() => import('./pages/researcher/DataQualityPage'));
+
+function RouteLoader() {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center">
+      <div className="flex items-center gap-3 text-sm font-semibold text-[#174B37]">
+        <span className="w-5 h-5 border-2 border-[#174B37] border-t-transparent rounded-full animate-spin" />
+        <span>Loading workspace...</span>
+      </div>
+    </div>
+  );
+}
 
 function AppContent() {
   const { user } = useApp();
 
   return (
     <Router>
-      <div className="flex flex-col min-h-screen bg-[#F6F8FB] font-sans text-slate-900">
+      <div className="flex flex-col min-h-screen bg-[#F7F9F6] text-[#14241D]">
         {user && <TopNavbar />}
 
         <div className="flex flex-1 min-h-0">
           {user && <AppSidebar />}
 
-          <main className="flex-1 min-w-0 bg-[#F6F8FB] text-slate-900 flex flex-col justify-between overflow-x-hidden">
+          <main className="flex-1 min-w-0 bg-[#F7F9F6] flex flex-col justify-between overflow-x-hidden">
             <div className="flex-1">
-              <Routes>
-                <Route path="/" element={<LandingPage />} />
-                <Route path="/register" element={<Register />} />
-                <Route path="/login" element={<Login />} />
+              <Suspense fallback={<RouteLoader />}>
+                <Routes>
+                  {/* Public */}
+                  <Route path="/" element={<LandingPage />} />
+                  <Route path="/register" element={<Register />} />
+                  <Route path="/login" element={<Login />} />
 
-                <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-                <Route path="/location" element={<ProtectedRoute><LocationSelection /></ProtectedRoute>} />
-                <Route path="/map" element={<ProtectedRoute><HyperlocalMap /></ProtectedRoute>} />
-                <Route path="/forecast" element={<ProtectedRoute><ForecastPage /></ProtectedRoute>} />
-                <Route path="/advisory" element={<ProtectedRoute><CropAdvisoryPage /></ProtectedRoute>} />
-                <Route path="/history" element={<ProtectedRoute><HistoricalAnalysis /></ProtectedRoute>} />
-                <Route path="/climate-signals" element={<ProtectedRoute><ClimateSignalsPage /></ProtectedRoute>} />
-                <Route path="/alerts" element={<ProtectedRoute><AlertsCenter /></ProtectedRoute>} />
-                <Route path="/explainability" element={<ProtectedRoute><Explainability /></ProtectedRoute>} />
-                <Route path="/methodology" element={<ProtectedRoute><MethodologyPage /></ProtectedRoute>} />
-                <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+                  {/* Farmer & Shared Authenticated Experience */}
+                  <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                  <Route path="/location" element={<ProtectedRoute><LocationSelection /></ProtectedRoute>} />
+                  <Route path="/onset" element={<ProtectedRoute><OnsetPage /></ProtectedRoute>} />
+                  <Route path="/forecast" element={<ProtectedRoute><ForecastPage /></ProtectedRoute>} />
+                  <Route path="/break" element={<ProtectedRoute><BreakPage /></ProtectedRoute>} />
+                  <Route path="/advisory" element={<ProtectedRoute><CropAdvisoryPage /></ProtectedRoute>} />
+                  <Route path="/alerts" element={<ProtectedRoute><AlertsCenter /></ProtectedRoute>} />
+                  <Route path="/map" element={<ProtectedRoute><HyperlocalMap /></ProtectedRoute>} />
+                  <Route path="/history" element={<ProtectedRoute><HistoricalAnalysis /></ProtectedRoute>} />
+                  <Route path="/climate-signals" element={<ProtectedRoute><ClimateSignalsPage /></ProtectedRoute>} />
+                  <Route path="/methodology" element={<ProtectedRoute><MethodologyPage /></ProtectedRoute>} />
+                  <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+                  <Route path="/explainability" element={<ProtectedRoute><Explainability /></ProtectedRoute>} />
 
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+                  {/* Researcher / Government Monitoring Experience (RBAC Protected) */}
+                  <Route
+                    path="/researcher"
+                    element={
+                      <ProtectedRoute allowedRoles={['researcher', 'admin']}>
+                        <ResearchOverview />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/researcher/models"
+                    element={
+                      <ProtectedRoute allowedRoles={['researcher', 'admin']}>
+                        <ModelPerformance />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/researcher/data-quality"
+                    element={
+                      <ProtectedRoute allowedRoles={['researcher', 'admin']}>
+                        <DataQualityPage />
+                      </ProtectedRoute>
+                    }
+                  />
+
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
             </div>
 
             {user && <Footer />}

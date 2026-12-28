@@ -1,94 +1,126 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { fetchGatewayStatus, fetchHealth } from '../services/api';
-import { Settings } from 'lucide-react';
+import {
+  fetchGatewayStatus,
+  fetchReady,
+  fetchAlertPreferences,
+  updateAlertPreferences,
+} from '../services/api';
+import { PageHeader, StatusBadge } from '../components/ui/Primitives';
+import { Settings, CheckCircle2 } from 'lucide-react';
 
 export default function SettingsPage() {
-  const { lang, setLang } = useApp();
-  const [gateway, setGateway] = useState<{ twilio_configured: boolean; web_alerts_active: boolean } | null>(null);
-  const [health, setHealth] = useState<{ status: string; models_loaded: boolean; feature_count: number } | null>(null);
+  const { lang, setLang, user } = useApp();
+  const [gateway, setGateway] = useState<any>(null);
+  const [ready, setReady] = useState<any>(null);
+  const [prefs, setPrefs] = useState<any>(null);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchGatewayStatus().then(setGateway).catch(console.error);
-    fetchHealth().then(setHealth).catch(console.error);
-  }, []);
+    fetchGatewayStatus().then(setGateway).catch(() => null);
+    fetchReady().then(setReady).catch(() => null);
+    if (user) {
+      fetchAlertPreferences().then(setPrefs).catch(() => null);
+    }
+  }, [user]);
+
+  const togglePref = async (key: string) => {
+    if (!prefs) return;
+    const next = { ...prefs, [key]: !prefs[key] };
+    setPrefs(next);
+    setSavedMsg(null);
+    try {
+      await updateAlertPreferences({ [key]: next[key] });
+      setSavedMsg('Notification preference saved.');
+    } catch {
+      setSavedMsg('Could not update preferences (sign in required).');
+    }
+  };
 
   return (
     <div className="max-w-4xl mx-auto p-5 sm:p-6 md:p-8 space-y-6">
-      <div className="border-b border-[#E4E9F1] pb-5">
-        <div className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-1">
-          <Settings className="h-4 w-4" />
-          System Preferences
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-          Platform Settings
-        </h1>
-      </div>
+      <PageHeader
+        eyebrow="Account & System Preferences"
+        title="Platform Settings"
+        subtitle="Language, alert preferences, and live service readiness"
+        icon={Settings}
+      />
 
-      <div className="mm-card p-6 sm:p-8 rounded-3xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-100">
+      <div className="mm-card rounded-2xl p-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E1E8E2]">
           <div>
-            <h4 className="text-sm font-bold text-slate-900">Interface Language</h4>
-            <p className="text-xs text-slate-500">Toggle between English and Hindi across all pages</p>
+            <h4 className="text-sm font-bold text-[#14241D]">Interface Language</h4>
+            <p className="text-xs text-[#61746A]">English &amp; Hindi supported across Farmer and Researcher views</p>
           </div>
-          <div className="flex bg-[#F6F8FB] border border-[#E4E9F1] p-1 rounded-xl">
-            <button
-              onClick={() => setLang('en')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                lang === 'en' ? 'bg-white text-slate-900 shadow-xs border border-[#E4E9F1]' : 'text-slate-600'
-              }`}
-            >
+          <div className="flex bg-[#F0F4F1] border border-[#E1E8E2] p-1 rounded-xl">
+            <button onClick={() => setLang('en')} className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${lang === 'en' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'}`}>
               English
             </button>
-            <button
-              onClick={() => setLang('hi')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                lang === 'hi' ? 'bg-white text-slate-900 shadow-xs border border-[#E4E9F1]' : 'text-slate-600'
-              }`}
-            >
+            <button onClick={() => setLang('hi')} className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${lang === 'hi' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'}`}>
               हिंदी
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-100">
-          <div>
-            <h4 className="text-sm font-bold text-slate-900">XGBoost Inference Engine &amp; Live Weather Sync</h4>
-            <p className="text-xs text-slate-500">
-              {health
-                ? `${health.feature_count}-feature calibrated models loaded • Open-Meteo + MET Norway failover`
-                : 'Checking backend health status...'}
-            </p>
+        {/* Notification Preferences */}
+        {prefs && (
+          <div className="space-y-3 pb-5 border-b border-[#E1E8E2]">
+            <h4 className="text-sm font-bold text-[#14241D]">Alert Preferences</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {[
+                ['in_app_enabled', 'In-App Notifications'],
+                ['sms_enabled', 'SMS Alerts (requires Twilio)'],
+                ['onset_alerts', 'Monsoon Onset Updates'],
+                ['heavy_rain_alerts', 'Heavy Rainfall Warnings'],
+                ['break_alerts', 'Dry-Spell / Break Alerts'],
+                ['thermal_alerts', 'Heatwave & Frost Warnings'],
+              ].map(([k, label]) => (
+                <label key={k} className="flex items-center justify-between p-3 rounded-xl bg-[#F7F9F6] border border-[#E1E8E2] cursor-pointer">
+                  <span className="font-semibold text-[#14241D]">{label}</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(prefs[k])}
+                    onChange={() => togglePref(k)}
+                    className="h-4 w-4 accent-[#174B37]"
+                  />
+                </label>
+              ))}
+            </div>
+            {savedMsg && (
+              <div className="text-xs font-semibold text-[#174B37] flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5" /> {savedMsg}
+              </div>
+            )}
           </div>
-          <span
-            className={`text-[11px] font-mono-num font-bold px-3 py-1 rounded-full border ${
-              health?.models_loaded
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-amber-50 text-amber-800 border-amber-200'
-            }`}
-          >
-            {health?.models_loaded ? 'ACTIVE (LIVE)' : 'CONNECTING'}
-          </span>
-        </div>
+        )}
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h4 className="text-sm font-bold text-slate-900">Twilio Automated SMS Delivery</h4>
-            <p className="text-xs text-slate-500">
-              {gateway?.twilio_configured
-                ? 'Twilio credentials detected on server for automated SMS dispatch.'
-                : 'Requires TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER env vars on Render.'}
-            </p>
+        {/* Service Status */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h4 className="text-sm font-bold text-[#14241D]">ML Engine &amp; Database Readiness</h4>
+              <p className="text-xs text-[#61746A]">
+                {ready ? `${ready.feature_count}-feature XGBoost models · DB ${ready.database_connected ? 'connected' : 'degraded'}` : 'Checking...'}
+              </p>
+            </div>
+            <StatusBadge tone={ready?.status === 'ready' ? 'forest' : 'amber'}>
+              {ready ? ready.status.toUpperCase() : 'CHECKING'}
+            </StatusBadge>
           </div>
-          <span
-            className={`text-[11px] font-mono-num font-bold px-3 py-1 rounded-full border ${
-              gateway?.twilio_configured
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-amber-50 text-amber-800 border-amber-200'
-            }`}
-          >
-            {gateway ? (gateway.twilio_configured ? 'CONFIGURED' : 'NOT CONFIGURED') : 'CHECKING...'}
-          </span>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h4 className="text-sm font-bold text-[#14241D]">Twilio SMS Delivery</h4>
+              <p className="text-xs text-[#61746A]">
+                {gateway?.twilio_configured
+                  ? 'Credentials active on backend.'
+                  : 'Optional — configure TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER on Render.'}
+              </p>
+            </div>
+            <StatusBadge tone={gateway?.twilio_configured ? 'forest' : 'amber'}>
+              {gateway ? (gateway.twilio_configured ? 'CONFIGURED' : 'NOT CONFIGURED') : 'CHECKING'}
+            </StatusBadge>
+          </div>
         </div>
       </div>
     </div>
