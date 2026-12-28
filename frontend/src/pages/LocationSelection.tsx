@@ -102,8 +102,8 @@ export default function LocationSelection() {
         block: selectedBlock,
         panchayat: selectedPanchayatObj.name,
         block_id: selectedPanchayatObj.block_id,
-        lat: 21.90,
-        lon: 77.90
+        lat: selectedPanchayatObj.lat ?? 21.90,
+        lon: selectedPanchayatObj.lon ?? 77.90
       });
       navigate('/dashboard');
     }

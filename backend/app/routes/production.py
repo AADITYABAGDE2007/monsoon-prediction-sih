@@ -20,7 +20,10 @@ def get_production_df():
         return None
         
     try:
-        _PRODUCTION_DF = pd.read_parquet(parquet_path)
+        _PRODUCTION_DF = pd.read_parquet(
+            parquet_path,
+            columns=['date', 'block_id', 'alert_level', 'combined_monsoon_risk', 'model_version']
+        )
         # Convert Timestamp to string
         _PRODUCTION_DF['date'] = _PRODUCTION_DF['date'].astype(str)
         # Filter to the latest target date

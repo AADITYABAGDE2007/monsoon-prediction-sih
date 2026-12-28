@@ -11,7 +11,8 @@ import {
   BellRing,
   BookOpen,
   MapPin,
-  Settings
+  Settings,
+  Cpu
 } from 'lucide-react';
 
 export default function AppSidebar() {
@@ -67,6 +68,12 @@ export default function AppSidebar() {
       label_hi: 'चेतावनी केंद्र'
     },
     {
+      to: '/explainability',
+      icon: Cpu,
+      label_en: 'SHAP Explainability',
+      label_hi: 'AI कारण विश्लेषण (SHAP)'
+    },
+    {
       to: '/methodology',
       icon: BookOpen,
       label_en: 'AI Methodology',
@@ -108,10 +115,10 @@ export default function AppSidebar() {
         })}
       </div>
 
-      {/* Mini MoES Footer badge */}
+      {/* Mini Project Footer badge */}
       <div className="p-4 border-t border-slate-800/80 bg-slate-950/40">
-        <div className="text-xs text-slate-400 font-medium">Ministry of Earth Sciences (MoES)</div>
-        <div className="text-[10px] text-slate-500 mt-0.5">NCMRWF • National Climate Initiative</div>
+        <div className="text-xs text-slate-400 font-medium">MonsoonMitra • SIH26086</div>
+        <div className="text-[10px] text-slate-500 mt-0.5">XGBoost + Open-Meteo Ensemble</div>
       </div>
     </aside>
   );

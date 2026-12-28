@@ -114,18 +114,18 @@ export default function Footer() {
 
             <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
               {lang === 'en' 
-                ? 'An initiative of Ministry of Earth Sciences (MoES) & NCMRWF delivering village & block-scale monsoon onset, dry-spell predictions, and agronomic advisories across India.' 
-                : 'पृथ्वी विज्ञान मंत्रालय (MoES) एवं NCMRWF की राष्ट्रीय पहल, जो 34 वायुमंडलीय संकेतों के आधार पर अखिल भारतीय स्तर पर ग्राम व ब्लॉक स्तर तक सटीक मानसूनी व कृषि पूर्वानुमान प्रदान करती है।'}
+                ? 'MonsoonMitra (SIH26086) delivers village & block-scale monsoon onset, dry-spell predictions, and agronomic advisories using calibrated XGBoost models and Open-Meteo atmospheric feeds.' 
+                : 'मानसून मित्र (SIH26086) 34 वायुमंडलीय संकेतों और कैलिब्रेटेड XGBoost AI की मदद से ग्राम व ब्लॉक स्तर तक सटीक मानसूनी व कृषि पूर्वानुमान प्रदान करता है।'}
             </p>
 
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-950/60 border border-blue-800/60 text-blue-300 text-xs font-semibold">
                 <Award className="h-4 w-4 text-cyan-400 flex-shrink-0" />
-                <span>Ministry of Earth Sciences (MoES) Initiative</span>
+                <span>SIH26086 • Open-Source Climate AI</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-slate-400 font-medium">
                 <MapPin className="h-3.5 w-3.5 text-emerald-400 flex-shrink-0" />
-                <span>{lang === 'en' ? 'Coverage: 28 States & 8 Union Territories' : 'कवरेज: 28 राज्य एवं 8 केंद्र शासित प्रदेश'}</span>
+                <span>{lang === 'en' ? '210+ Mapped Rural Block & Panchayat Nodes' : '210+ मैप्ड ग्रामीण ब्लॉक और पंचायत केंद्र'}</span>
               </div>
             </div>
           </div>
@@ -262,11 +262,11 @@ export default function Footer() {
             <div className="space-y-1 text-xs text-slate-400">
               <div className="flex items-center gap-2">
                 <Mail className="h-3.5 w-3.5 text-blue-400" />
-                <span>support@monsoonmitra.gov.in</span>
+                <span>team@monsoonmitra.in</span>
               </div>
               <div className="flex items-center gap-2">
                 <Activity className="h-3.5 w-3.5 text-emerald-400" />
-                <span>{lang === 'en' ? 'Server Uptime: 99.9% Live' : 'सर्वर स्थिति: 99.9% सक्रिय'}</span>
+                <span>{lang === 'en' ? 'Live Open-Meteo + XGBoost Engine' : 'लाइव Open-Meteo + XGBoost इंजन'}</span>
               </div>
             </div>
 
@@ -281,7 +281,7 @@ export default function Footer() {
           <div className="flex items-center gap-2">
             <span className="font-bold text-white">MonsoonMitra</span>
             <span>•</span>
-            <span>© 2026 Ministry of Earth Sciences (MoES) & NCMRWF.</span>
+            <span>SIH26086 • Hyperlocal Monsoon &amp; Crop Decision Support</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

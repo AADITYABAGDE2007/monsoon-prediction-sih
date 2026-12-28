@@ -98,8 +98,8 @@ export default function LandingPage() {
               <Sparkles className="h-3.5 w-3.5 text-cyan-300 animate-pulse" />
               <span>
                 {lang === 'en' 
-                  ? 'Ministry of Earth Sciences (MoES) • NCMRWF Initiative' 
-                  : 'पृथ्वी विज्ञान मंत्रालय (MoES) • NCMRWF की राष्ट्रीय पहल'}
+                  ? 'SIH26086 • Hyperlocal Monsoon & Crop Decision AI' 
+                  : 'SIH26086 • ग्राम-स्तरीय मानसून और फसल निर्णय AI'}
               </span>
             </div>
 
@@ -183,6 +183,76 @@ export default function LandingPage() {
               </div>
             </div>
 
+          </div>
+        </div>
+      </section>
+
+      {/* Problem Statement & How It Works Section */}
+      <section className="py-20 bg-slate-950 border-t border-slate-800/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start mb-16">
+            <div className="lg:col-span-5 space-y-4">
+              <span className="text-xs font-bold text-amber-400 uppercase tracking-widest block">
+                {lang === 'en' ? 'The Problem We Solve' : 'मुख्य समस्या जिसका हम समाधान करते हैं'}
+              </span>
+              <h2 className="text-3xl font-extrabold text-white leading-tight">
+                {lang === 'en'
+                  ? 'Why City Weather Apps Fail Indian Farmers'
+                  : 'साधारण मौसम ऐप किसानों के काम क्यों नहीं आते?'}
+              </h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                {lang === 'en'
+                  ? 'Standard weather apps only show city-level temperature. They do not tell a farmer whether monsoon onset has truly arrived at their block, whether a 5–7 day dry spell (monsoon break) is coming, or whether to turn on the irrigation pump today.'
+                  : 'सामान्य मौसम ऐप केवल शहर का तापमान दिखाते हैं। वे यह नहीं बताते कि आपके ब्लॉक में मानसून की असली शुरुआत कब होगी, 5–7 दिनों का सूखा दौर (ब्रेक) कब आएगा, या आज सिंचाई करनी चाहिए या नहीं।'}
+              </p>
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 leading-relaxed">
+                {lang === 'en'
+                  ? 'Result: Premature sowing causes seed failure, and irrigating right before unpredicted rain wastes ₹350–₹500/day in diesel & electricity.'
+                  : 'नतीजा: गलत समय पर बुवाई से बीज खराब होते हैं और बारिश से ठीक पहले सिंचाई करने पर प्रतिदिन ₹350–₹500 डीजल/बिजली व्यर्थ जाती है।'}
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl space-y-2">
+                <div className="text-xs font-black text-cyan-400 uppercase">01 • {lang === 'en' ? 'Select Your Block' : 'अपना ब्लॉक चुनें'}</div>
+                <h3 className="text-base font-bold text-white">{lang === 'en' ? 'Exact Gram Panchayat Coordinates' : 'सटीक ग्राम पंचायत निर्देशांक'}</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  {lang === 'en'
+                    ? 'Choose your State, District, Block & Panchayat to lock onto your exact latitude and longitude.'
+                    : 'अपने राज्य, जिले, ब्लॉक और पंचायत का चयन कर सटीक स्थान (Lat/Lon) सेट करें।'}
+                </p>
+              </div>
+
+              <div className="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl space-y-2">
+                <div className="text-xs font-black text-blue-400 uppercase">02 • {lang === 'en' ? 'Live Atmospheric Sync' : 'लाइव मौसम डेटा सिंक'}</div>
+                <h3 className="text-base font-bold text-white">{lang === 'en' ? 'Open-Meteo ECMWF/GFS Feed' : 'Open-Meteo लाइव वायुमंडलीय डेटा'}</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  {lang === 'en'
+                    ? 'Fetches past 15-day rainfall history, humidity, wind shear, surface pressure & 16-day forecast for your block.'
+                    : 'पिछले 15 दिनों की वर्षा, नमी, हवा की गति, दबाव और अगले 16 दिनों का लाइव पूर्वानुमान प्राप्त करता है।'}
+                </p>
+              </div>
+
+              <div className="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl space-y-2">
+                <div className="text-xs font-black text-purple-400 uppercase">03 • {lang === 'en' ? 'XGBoost + SHAP AI' : 'XGBoost + SHAP विश्लेषण'}</div>
+                <h3 className="text-base font-bold text-white">{lang === 'en' ? '34-Feature Calibrated Inference' : '34 वायुमंडलीय संकेतों पर AI गणना'}</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  {lang === 'en'
+                    ? 'Runs 4 calibrated XGBoost models (Onset 7d/14d & Break 7d/14d) with SHAP explainability showing why each score was predicted.'
+                    : '4 कैलिब्रेटेड XGBoost मॉडल (आगमन और सूखा दौर) चलते हैं और SHAP दिखाता है कि AI ने यह निर्णय क्यों लिया।'}
+                </p>
+              </div>
+
+              <div className="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl space-y-2">
+                <div className="text-xs font-black text-emerald-400 uppercase">04 • {lang === 'en' ? 'Clear Farm Action' : 'सीधा कृषि निर्णय'}</div>
+                <h3 className="text-base font-bold text-white">{lang === 'en' ? 'Irrigate vs Hold & Voice Advisory' : 'सिंचाई निर्णय एवं हिंदी आवाज सलाह'}</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  {lang === 'en'
+                    ? 'Converts probabilities into a simple Irrigate / Hold Irrigation decision, Hindi Voice advisory, and shareable WhatsApp alerts.'
+                    : 'जटिल डेटा को सरल "सिंचाई रोकें या करें" निर्णय, हिंदी आवाज सलाह और व्हाट्सएप शेयर करने योग्य अलर्ट में बदलता है।'}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>

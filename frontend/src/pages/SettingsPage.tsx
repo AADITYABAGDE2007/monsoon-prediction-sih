@@ -1,9 +1,17 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Settings, Globe, Shield, Database, Bell } from 'lucide-react';
+import { fetchGatewayStatus, fetchHealth } from '../services/api';
+import { Settings } from 'lucide-react';
 
 export default function SettingsPage() {
-  const { lang, setLang, dataMode, setDataMode } = useApp();
+  const { lang, setLang } = useApp();
+  const [gateway, setGateway] = useState<{ twilio_configured: boolean; web_alerts_active: boolean } | null>(null);
+  const [health, setHealth] = useState<{ status: string; models_loaded: boolean; feature_count: number } | null>(null);
+
+  useEffect(() => {
+    fetchGatewayStatus().then(setGateway).catch(console.error);
+    fetchHealth().then(setHealth).catch(console.error);
+  }, []);
 
   return (
     <div className="max-w-4xl mx-auto p-6 md:p-8 space-y-8">
@@ -44,42 +52,41 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {/* Data mode setting */}
+        {/* Live ML Engine Status */}
         <div className="flex items-center justify-between pb-6 border-b border-slate-100">
           <div>
-            <h4 className="text-sm font-bold text-slate-800">Data Operational Mode</h4>
+            <h4 className="text-sm font-bold text-slate-800">XGBoost Inference Engine &amp; Open-Meteo Feed</h4>
             <p className="text-xs text-slate-500">
-              Switch between local demo baseline dataset and real-time live external API feeds
+              {health
+                ? `${health.feature_count}-feature calibrated models loaded from backend`
+                : 'Checking backend model status...'}
             </p>
           </div>
-          <div className="flex bg-slate-100 p-1 rounded-xl">
-            <button
-              onClick={() => setDataMode('DEMO')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                dataMode === 'DEMO' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              DEMO MODE
-            </button>
-            <button
-              onClick={() => setDataMode('LIVE')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                dataMode === 'LIVE' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              LIVE API
-            </button>
-          </div>
+          <span className={`text-xs font-mono font-bold px-2.5 py-1 rounded-full ${
+            health?.models_loaded
+              ? 'bg-emerald-100 text-emerald-800'
+              : 'bg-amber-100 text-amber-800'
+          }`}>
+            {health?.models_loaded ? 'ACTIVE (LIVE)' : 'CONNECTING'}
+          </span>
         </div>
 
-        {/* SMS gateway status */}
+        {/* Honest SMS gateway status */}
         <div className="flex items-center justify-between">
           <div>
             <h4 className="text-sm font-bold text-slate-800">Twilio Automated SMS Delivery</h4>
-            <p className="text-xs text-slate-500">Dispatches real SMS to registered farmers when alert severity is HIGH</p>
+            <p className="text-xs text-slate-500">
+              {gateway?.twilio_configured
+                ? 'Twilio credentials detected on server for automated SMS dispatch.'
+                : 'Requires TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_NUMBER on the backend.'}
+            </p>
           </div>
-          <span className="text-xs font-mono font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
-            CONFIGURED
+          <span className={`text-xs font-mono font-bold px-2.5 py-1 rounded-full ${
+            gateway?.twilio_configured
+              ? 'bg-emerald-100 text-emerald-800'
+              : 'bg-amber-100 text-amber-800'
+          }`}>
+            {gateway ? (gateway.twilio_configured ? 'CONFIGURED' : 'NOT CONFIGURED') : 'CHECKING...'}
           </span>
         </div>
       </div>

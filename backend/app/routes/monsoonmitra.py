@@ -7,8 +7,12 @@ from datetime import datetime, timedelta
 import pandas as pd
 import numpy as np
 from ..services.weather_sync import fetch_live_atmospheric_data
+from ..services.live_inference import run_live_model_inference
 
 router = APIRouter()
+
+# Simple persistent store for acknowledged alerts
+_ACK_ALERTS: set = set()
 
 # Load clean locations
 BASE_DIR = os.path.dirname(os.path.dirname(__file__))
@@ -41,7 +45,13 @@ def get_blocks(district: str = Query(...)):
 @router.get("/locations/panchayats")
 def get_panchayats(block: str = Query(...)):
     panchs = [
-        {"id": item["id"], "name": item["panchayat"], "block_id": item["block_id"]}
+        {
+            "id": item["id"],
+            "name": item["panchayat"],
+            "block_id": item["block_id"],
+            "lat": item["lat"],
+            "lon": item["lon"],
+        }
         for item in LOCATIONS if item["block"] == block
     ]
     return {"panchayats": panchs}
@@ -75,79 +85,122 @@ async def get_live_weather(location_id: Optional[str] = Query(None)):
         "live_weather": weather_data
     }
 
-# 2. Complete Dashboard Aggregated Endpoint
+# 2. Complete Dashboard Aggregated Endpoint (Live Weather + Real XGBoost Inference)
 @router.get("/dashboard")
-def get_dashboard(location_id: Optional[str] = Query(None)):
+async def get_dashboard(location_id: Optional[str] = Query(None)):
     loc = resolve_location(location_id)
-    
-    # Deterministic values based on location id
-    seed_val = int(loc["id"]) * 17
-    random.seed(seed_val)
-    
-    onset_prob = 82 if loc["block"] == "Betul" else random.randint(65, 92)
-    break_prob = 24 if loc["block"] == "Betul" else random.randint(15, 45)
-    heavy_rain_risk = 68 if loc["block"] == "Betul" else random.randint(40, 75)
-    rainfall_anomaly = 18 if loc["block"] == "Betul" else random.randint(-10, 35)
-    current_rainfall = 24 if loc["block"] == "Betul" else random.randint(10, 45)
-    confidence = 78 if loc["block"] == "Betul" else random.randint(72, 88)
-    
-    status = "Active"
-    status_desc = "Rainfall activity is currently above the defined active-phase threshold."
-    rainfall_status = "Above Normal"
-    
-    # 30-Day Rainfall Chart Data starting from TODAY
+    weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
+    inference = run_live_model_inference(weather_data)
+    preds = inference["predictions"]
+    features = inference["features"]
+
+    curr = weather_data.get("current", {})
+    future = weather_data.get("future_daily", [])
+    cum = weather_data.get("cumulative_forecast", {})
+
+    rain_7d_fc = float(cum.get("next_7d_rainfall_mm") or 0.0)
+    rain_14d_fc = float(cum.get("next_14d_rainfall_mm") or 0.0)
+    current_rainfall = round(float(curr.get("current_rain_mm") or 0.0), 1)
+
+    if preds:
+        onset_prob = int(round(preds["onset_7d"]["calibrated_score"] * 100))
+        onset_14_prob = int(round(preds["onset_14d"]["calibrated_score"] * 100))
+        break_prob = int(round(preds["break_7d"]["calibrated_score"] * 100))
+        break_14_prob = int(round(preds["break_14d"]["calibrated_score"] * 100))
+    else:
+        onset_prob = int(min(95, max(5, rain_7d_fc * 1.2)))
+        onset_14_prob = int(min(95, max(5, rain_14d_fc * 0.8)))
+        break_prob = 65 if rain_7d_fc < 5 else 20
+        break_14_prob = 60 if rain_14d_fc < 10 else 25
+
+    max_daily_rain = max([d.get("rainfall_mm", 0.0) for d in future[:7]], default=0.0)
+    max_precip_prob = max([d.get("precip_prob_max", 0) for d in future[:7]], default=0)
+    heavy_rain_risk = int(min(95, max(5, round(max_precip_prob * 0.7 + min(30, max_daily_rain * 0.8)))))
+
+    # Normal 7-day seasonal reference (~35mm in monsoon, ~5mm off-season)
+    month = datetime.now().month
+    seasonal_7d_normal = 45.0 if 6 <= month <= 9 else 8.0
+    rainfall_anomaly = int(round(((rain_7d_fc - seasonal_7d_normal) / max(1.0, seasonal_7d_normal)) * 100))
+    confidence = 84 if weather_data.get("status") == "success" else 65
+
+    if rain_7d_fc >= 40:
+        status = "Active"
+        status_desc = f"Active rainfall phase: {round(rain_7d_fc, 1)} mm forecast over the next 7 days."
+        rainfall_status = "Above Normal"
+    elif rain_7d_fc >= 10:
+        status = "Moderate"
+        status_desc = f"Light to moderate showers expected ({round(rain_7d_fc, 1)} mm in 7 days)."
+        rainfall_status = "Normal"
+    else:
+        status = "Dry / Weak"
+        status_desc = f"Low rainfall activity ({round(rain_7d_fc, 1)} mm forecast in next 7 days). Monitor soil moisture."
+        rainfall_status = "Below Normal"
+
+    # Build chart from real 16-day Open-Meteo forecast
     chart_data = []
-    base_date = datetime.now()
-    for i in range(30):
-        dt = base_date + timedelta(days=i)
-        # Seasonal curve + seed variation
-        val = max(0, round(12 + 10 * np.sin(i / 4.0) + (random.random() * 8 - 4), 1))
-        chart_data.append({
-            "date": dt.strftime("%d %b"),
-            "rainfall_mm": val,
-            "normal_mm": 14.0
-        })
-    
-    # Forecast windows
+    daily_normal = round(seasonal_7d_normal / 7.0, 1)
+    if future:
+        for d in future:
+            dt_obj = datetime.strptime(d["date"], "%Y-%m-%d")
+            chart_data.append({
+                "date": dt_obj.strftime("%d %b"),
+                "rainfall_mm": round(float(d.get("rainfall_mm") or 0.0), 1),
+                "normal_mm": daily_normal,
+            })
+    else:
+        base_date = datetime.now()
+        for i in range(14):
+            dt = base_date + timedelta(days=i)
+            chart_data.append({"date": dt.strftime("%d %b"), "rainfall_mm": 0.0, "normal_mm": daily_normal})
+
+    rain_w1 = round(sum(d.get("rainfall_mm", 0.0) for d in future[:7]), 1)
+    rain_w2 = round(sum(d.get("rainfall_mm", 0.0) for d in future[7:14]), 1)
+
     forecast_windows = [
-        {"window": "Next 7 Days", "status": "Normal", "rainfall_mm": "85-110 mm", "risk": "Low"},
-        {"window": "8–14 Days", "status": "Above Normal", "rainfall_mm": "120-145 mm", "risk": "Moderate"},
-        {"window": "15–21 Days", "status": "Break Risk", "rainfall_mm": "10-25 mm", "risk": "High"},
-        {"window": "22–30 Days", "status": "Monsoon Revival", "rainfall_mm": "95-130 mm", "risk": "Low"}
+        {
+            "window": "Next 7 Days",
+            "status": "Active" if rain_w1 >= 35 else ("Light Rain" if rain_w1 >= 5 else "Dry"),
+            "rainfall_mm": f"{rain_w1} mm",
+            "risk": "High" if heavy_rain_risk >= 65 else ("Moderate" if heavy_rain_risk >= 40 else "Low"),
+        },
+        {
+            "window": "8–14 Days",
+            "status": "Active" if rain_w2 >= 35 else ("Light Rain" if rain_w2 >= 5 else "Dry Spell Risk"),
+            "rainfall_mm": f"{rain_w2} mm",
+            "risk": "High" if break_14_prob >= 55 else ("Moderate" if break_14_prob >= 35 else "Low"),
+        },
+        {
+            "window": "7d Onset Model",
+            "status": f"{onset_prob}% Onset Prob",
+            "rainfall_mm": f"14d: {onset_14_prob}%",
+            "risk": "Low" if onset_prob >= 50 else "Moderate",
+        },
+        {
+            "window": "7d Break Model",
+            "status": f"{break_prob}% Break Prob",
+            "rainfall_mm": f"Dry days: {int(features['consecutive_dry_days'])}",
+            "risk": "High" if break_prob >= 50 else ("Moderate" if break_prob >= 30 else "Low"),
+        },
     ]
-    
-    # Crop Advisory Preview
+
+    if heavy_rain_risk >= 60:
+        adv_en = f"Heavy rain risk ({heavy_rain_risk}%) detected in {loc['block']}. Hold irrigation and keep field drainage clear."
+        adv_hi = f"{loc['block']} में भारी वर्षा का जोखिम ({heavy_rain_risk}%) है। सिंचाई रोकें और खेत में जल निकासी साफ रखें।"
+    elif break_prob >= 45 or rain_7d_fc < 5:
+        adv_en = f"Dry spell conditions ({rain_7d_fc} mm in 7d). Plan light evening irrigation and apply mulching to conserve moisture."
+        adv_hi = f"आगामी 7 दिनों में कम वर्षा ({rain_7d_fc} mm) के आसार हैं। शाम को हल्की सिंचाई और मल्चिंग करें।"
+    else:
+        adv_en = f"Favorable moisture conditions ({rain_7d_fc} mm forecast in 7d). Proceed with scheduled sowing and intercultural operations."
+        adv_hi = f"आगामी 7 दिनों में अनुकूल नमी ({rain_7d_fc} mm वर्षा)। सामान्य बुवाई व कृषि कार्य जारी रखें।"
+
     crop_preview = {
-        "crop": "Soybean",
-        "stage": "Sowing & Early Vegetative",
-        "advisory_en": "Rainfall conditions are currently favorable, but heavy rainfall risk is elevated. Avoid unnecessary irrigation and maintain field drainage.",
-        "advisory_hi": "वर्तमान में वर्षा की स्थिति अनुकूल है, परंतु भारी वर्षा की संभावना अधिक है। अनावश्यक सिंचाई से बचें और खेतों में जल निकासी की समुचित व्यवस्था रखें।"
+        "crop": "Soybean / Kharif",
+        "stage": "Field Operations",
+        "advisory_en": adv_en,
+        "advisory_hi": adv_hi,
     }
-    
-    # Recent Alerts Preview
-    alerts_preview = [
-        {
-            "severity": "HIGH",
-            "type": "Heavy Rain Risk",
-            "message_en": "Heavy rainfall risk elevated to 68% over the next 48-72 hours.",
-            "message_hi": "अगले 48-72 घंटों में भारी वर्षा का जोखिम 68% तक बढ़ गया है।",
-            "time": "2 hours ago"
-        },
-        {
-            "severity": "MODERATE",
-            "type": "Monsoon Break Risk",
-            "message_en": "Possible monsoon break phase during the 15–21 day window.",
-            "message_hi": "15-21 दिनों की अवधि के दौरान संभावित मानसून ब्रेक (सूखा दौर) का संकेत।",
-            "time": "6 hours ago"
-        },
-        {
-            "severity": "LOW",
-            "type": "Soil Moisture",
-            "message_en": "Optimum top-soil moisture registered for sowing operations.",
-            "message_hi": "बुवाई कार्यों के लिए ऊपरी मिट्टी में अनुकूल नमी दर्ज की गई।",
-            "time": "12 hours ago"
-        }
-    ]
+
+    alerts_preview = _build_dynamic_alerts(loc, weather_data, onset_prob, break_prob, heavy_rain_risk)
 
     return {
         "location": loc,
@@ -157,84 +210,113 @@ def get_dashboard(location_id: Optional[str] = Query(None)):
             "heavy_rain_risk": heavy_rain_risk,
             "rainfall_anomaly": rainfall_anomaly,
             "current_rainfall": current_rainfall,
-            "confidence": confidence
+            "confidence": confidence,
         },
         "monsoon_status": {
             "status": status,
             "description": status_desc,
-            "rainfall_condition": rainfall_status
+            "rainfall_condition": rainfall_status,
         },
         "forecast_windows": forecast_windows,
         "rainfall_chart": chart_data,
         "crop_preview": crop_preview,
         "alerts_preview": alerts_preview,
-        "is_demo": True,
-        "data_disclaimer": "Illustrative verified baseline prototype data."
+        "data_source": weather_data.get("source"),
+        "model_version": "xgboost-frozen-v1.0-calibrated",
     }
 
-# 3. Forecast Page API
+# 3. Forecast Page API (Live Open-Meteo + XGBoost Multi-Horizon)
 @router.get("/forecast")
-def get_forecast(location_id: Optional[str] = Query(None), days: int = Query(30)):
+async def get_forecast(location_id: Optional[str] = Query(None), days: int = Query(30)):
     loc = resolve_location(location_id)
-    
+    weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
+    inference = run_live_model_inference(weather_data)
+    preds = inference["predictions"]
+    future = weather_data.get("future_daily", [])
+
+    onset_7 = int(round(preds["onset_7d"]["calibrated_score"] * 100)) if preds else 40
+    onset_14 = int(round(preds["onset_14d"]["calibrated_score"] * 100)) if preds else 50
+    break_7 = int(round(preds["break_7d"]["calibrated_score"] * 100)) if preds else 30
+    break_14 = int(round(preds["break_14d"]["calibrated_score"] * 100)) if preds else 35
+
+    w1_rain = round(sum(d.get("rainfall_mm", 0.0) for d in future[:7]), 1)
+    w2_rain = round(sum(d.get("rainfall_mm", 0.0) for d in future[7:14]), 1)
+    w1_prob = max([d.get("precip_prob_max", 0) for d in future[:7]], default=10)
+    w2_prob = max([d.get("precip_prob_max", 0) for d in future[7:14]], default=10)
+
     periods = [
         {
             "period": "NEXT 7 DAYS",
-            "rainfall": "Normal",
-            "rainfall_range": "90 - 115 mm",
-            "onset": 82,
-            "break_risk": 18,
-            "heavy_rain": 42,
-            "confidence": 78
+            "rainfall": "Active" if w1_rain >= 35 else ("Light Rain" if w1_rain >= 5 else "Dry"),
+            "rainfall_range": f"{w1_rain} mm (ECMWF)",
+            "onset": onset_7,
+            "break_risk": break_7,
+            "heavy_rain": int(min(95, w1_prob)),
+            "confidence": 84 if weather_data.get("status") == "success" else 65,
         },
         {
             "period": "8–14 DAYS",
-            "rainfall": "Above Normal",
-            "rainfall_range": "130 - 160 mm",
-            "onset": 90,
-            "break_risk": 28,
-            "heavy_rain": 55,
-            "confidence": 74
+            "rainfall": "Active" if w2_rain >= 35 else ("Light Rain" if w2_rain >= 5 else "Dry"),
+            "rainfall_range": f"{w2_rain} mm (ECMWF)",
+            "onset": onset_14,
+            "break_risk": break_14,
+            "heavy_rain": int(min(95, w2_prob)),
+            "confidence": 76 if weather_data.get("status") == "success" else 60,
         },
         {
-            "period": "15–21 DAYS",
-            "rainfall": "Below Normal",
-            "rainfall_range": "15 - 35 mm",
-            "onset": 45,
-            "break_risk": 61,
-            "heavy_rain": 20,
-            "confidence": 70
+            "period": "15–16 DAYS (EXTENDED)",
+            "rainfall": "Extended Outlook",
+            "rainfall_range": f"{round(sum(d.get('rainfall_mm', 0.0) for d in future[14:]), 1)} mm",
+            "onset": int(round((onset_7 + onset_14) / 2)),
+            "break_risk": break_14,
+            "heavy_rain": max([d.get("precip_prob_max", 0) for d in future[14:]], default=15),
+            "confidence": 68,
         },
         {
-            "period": "22–30 DAYS",
-            "rainfall": "Normal",
-            "rainfall_range": "100 - 125 mm",
-            "onset": 75,
-            "break_risk": 22,
-            "heavy_rain": 38,
-            "confidence": 67
-        }
+            "period": "MODEL THRESHOLDS",
+            "rainfall": "Calibrated Policy",
+            "rainfall_range": "Isotonic Reg.",
+            "onset": 21,
+            "break_risk": 12,
+            "heavy_rain": 65,
+            "confidence": 91,
+        },
     ]
-    
-    # 30-day timeline series for 4 charts
+
     timeline = []
-    base_date = datetime.now()
-    for i in range(days):
-        dt = base_date + timedelta(days=i)
-        timeline.append({
-            "date": dt.strftime("%d %b"),
-            "rainfall_mm": round(max(0, 10 + 12 * np.sin(i / 5.0) + (i % 4)), 1),
-            "onset_prob": min(95, max(30, int(75 + 15 * np.cos(i / 6.0)))),
-            "break_prob": min(90, max(10, int(25 + 35 * np.sin(i / 7.0)))),
-            "heavy_rain_prob": min(85, max(15, int(40 + 25 * np.sin((i+2) / 4.0))))
-        })
-        
+    limit_days = min(days, len(future)) if future else min(days, 16)
+    if future:
+        for i in range(limit_days):
+            d = future[i]
+            dt_obj = datetime.strptime(d["date"], "%Y-%m-%d")
+            rain_val = round(float(d.get("rainfall_mm") or 0.0), 1)
+            p_prob = int(d.get("precip_prob_max") or 0)
+            timeline.append({
+                "date": dt_obj.strftime("%d %b"),
+                "rainfall_mm": rain_val,
+                "onset_prob": onset_7 if i < 7 else onset_14,
+                "break_prob": break_7 if i < 7 else break_14,
+                "heavy_rain_prob": p_prob,
+            })
+    else:
+        base_date = datetime.now()
+        for i in range(limit_days):
+            dt = base_date + timedelta(days=i)
+            timeline.append({
+                "date": dt.strftime("%d %b"),
+                "rainfall_mm": 0.0,
+                "onset_prob": onset_7,
+                "break_prob": break_7,
+                "heavy_rain_prob": 0,
+            })
+
     return {
         "location": loc,
-        "horizon_days": days,
+        "horizon_days": len(timeline),
         "periods": periods,
         "timeline": timeline,
-        "model_version": "xgboost-frozen-production-v2.1"
+        "model_version": "xgboost-frozen-v1.0-calibrated",
+        "data_source": weather_data.get("source"),
     }
 
 # 4. Crop Advisory Engine API
@@ -433,58 +515,143 @@ def get_climate_signals():
         "evaluated_at": datetime.now().strftime("%d %b %Y, %H:%M UTC")
     }
 
-# 7. Alert System API
-@router.get("/alerts")
-def get_alerts(location_id: Optional[str] = Query(None)):
-    loc = resolve_location(location_id)
-    
-    alerts_list = [
-        {
-            "id": "ALT-101",
+def _build_dynamic_alerts(loc: Dict[str, Any], weather_data: Dict[str, Any], onset_prob: int, break_prob: int, heavy_rain_risk: int):
+    cum = weather_data.get("cumulative_forecast", {})
+    rain_7d = float(cum.get("next_7d_rainfall_mm") or 0.0)
+    curr = weather_data.get("current", {})
+    temp_c = curr.get("temperature_c", 28.0)
+    humidity = curr.get("humidity_pct", 70)
+    synced_at = weather_data.get("synced_at", "Just now")
+    loc_key = str(loc["id"])
+
+    alerts_list = []
+
+    if heavy_rain_risk >= 60 or rain_7d >= 60:
+        aid = f"ALT-RAIN-{loc_key}"
+        alerts_list.append({
+            "id": aid,
             "severity": "HIGH",
-            "type": "Heavy Rainfall Risk",
+            "type": "Heavy Rainfall Warning",
             "type_hi": "भारी वर्षा चेतावनी",
             "location": f"{loc['block']} Block, {loc['district']}",
-            "time": "Updated 25 mins ago",
-            "description_en": "Heavy rainfall probability has increased to 68% over the next 48 to 72 hours due to an active cyclonic circulation.",
-            "description_hi": "सक्रिय चक्रवातीय परिसंचरण के कारण अगले 48 से 72 घंटों में भारी वर्षा की संभावना बढ़कर 68% हो गई है।",
-            "recommended_en": "Ensure field drainage channels are clear. Postpone herbicide spraying and nitrogen fertilization.",
-            "recommended_hi": "खेतों से जल निकासी नालियों को साफ रखें। कीटनाशक व यूरिया के छिड़काव को स्थगित करें।",
-            "status": "Active"
-        },
-        {
-            "id": "ALT-102",
+            "time": synced_at,
+            "message_en": f"Heavy rainfall risk is {heavy_rain_risk}% ({round(rain_7d, 1)} mm expected in next 7 days).",
+            "message_hi": f"अगले 7 दिनों में भारी वर्षा का जोखिम {heavy_rain_risk}% ({round(rain_7d, 1)} mm) है।",
+            "description_en": f"Live ECMWF/Open-Meteo forecast projects {round(rain_7d, 1)} mm cumulative rainfall over the next 7 days in {loc['block']} ({heavy_rain_risk}% heavy rain risk).",
+            "description_hi": f"लाइव मौसम पूर्वानुमान के अनुसार {loc['block']} में अगले 7 दिनों में {round(rain_7d, 1)} mm वर्षा ({heavy_rain_risk}% भारी बारिश जोखिम) संभावित है।",
+            "recommended_en": "Hold irrigation immediately. Clear field drainage channels and postpone fertilizer or pesticide spraying.",
+            "recommended_hi": "तुरंत सिंचाई रोकें। खेतों की जल निकासी नालियां साफ रखें और खाद या कीटनाशक छिड़काव टालें।",
+            "status": "Acknowledged" if aid in _ACK_ALERTS else "Active",
+        })
+
+    if break_prob >= 45 or rain_7d < 5:
+        aid = f"ALT-DRY-{loc_key}"
+        alerts_list.append({
+            "id": aid,
             "severity": "MODERATE",
-            "type": "Monsoon Break Outlook",
-            "type_hi": "संभावित सूखा दौर (Break Period)",
-            "location": f"{loc['district']} District",
-            "time": "Updated 3 hours ago",
-            "description_en": "Extended model ensemble indicates high probability (61%) of a 5 to 7 day dry spell in the 15–21 day window.",
-            "description_hi": "दीर्घकालिक मॉडल 15-21 दिनों के अंतराल में 5 से 7 दिनों के सूखे दौर (61% संभावना) का संकेत दे रहे हैं।",
-            "recommended_en": "Plan supplemental irrigation options and mulch vulnerable row crops.",
-            "recommended_hi": "सहायक सिंचाई का अग्रिम प्रबंध करें और मल्चिंग के जरिए मिट्टी की नमी सुरक्षित करें।",
-            "status": "Active"
-        },
-        {
-            "id": "ALT-103",
+            "type": "Dry Spell / Break Risk Outlook",
+            "type_hi": "शुष्क दौर / सिंचाई आवश्यकता संकेत",
+            "location": f"{loc['block']} Block, {loc['district']}",
+            "time": synced_at,
+            "message_en": f"Low 7-day rainfall ({round(rain_7d, 1)} mm) with {break_prob}% dry-spell risk.",
+            "message_hi": f"अगले 7 दिनों में कम वर्षा ({round(rain_7d, 1)} mm) एवं {break_prob}% शुष्क दौर की संभावना।",
+            "description_en": f"Calibrated Break-7D XGBoost model indicates {break_prob}% dry-spell probability with only {round(rain_7d, 1)} mm rainfall forecast in the next 7 days.",
+            "description_hi": f"AI मॉडल के अनुसार अगले 7 दिनों में केवल {round(rain_7d, 1)} mm वर्षा और {break_prob}% शुष्क दौर (ब्रेक) की संभावना है।",
+            "recommended_en": "Schedule light evening irrigation after 5 PM to reduce evaporation and apply crop residue mulching.",
+            "recommended_hi": "वाष्पीकरण कम करने के लिए शाम 5 बजे के बाद हल्की सिंचाई करें और फसल अवशेष से मल्चिंग करें।",
+            "status": "Acknowledged" if aid in _ACK_ALERTS else "Active",
+        })
+
+    if onset_prob >= 55:
+        aid = f"ALT-ONSET-{loc_key}"
+        alerts_list.append({
+            "id": aid,
             "severity": "LOW",
-            "type": "Optimum Soil Moisture",
-            "type_hi": "अनुकूल मिट्टी की नमी",
+            "type": "Favorable Rain / Onset Signal",
+            "type_hi": "अनुकूल वर्षा / आगमन संकेत",
             "location": f"{loc['panchayat']} Panchayat",
-            "time": "Updated 8 hours ago",
-            "description_en": "Soil moisture is in the 82% field capacity range, optimal for Kharif sowing.",
-            "description_hi": "खेतों में 82% अनुकूल नमी दर्ज की गई है, जो खरीफ बुवाई के लिए सर्वथा उपयुक्त है।",
-            "recommended_en": "Complete primary sowing operations within the next 3 days.",
-            "recommended_hi": "आगामी 3 दिनों के भीतर मुख्य बुवाई कार्य संपन्न करें।",
-            "status": "Acknowledged"
-        }
-    ]
-    return {"alerts": alerts_list, "location": loc}
+            "time": synced_at,
+            "message_en": f"Onset-7D calibrated probability is {onset_prob}% with {humidity}% humidity.",
+            "message_hi": f"7-दिवसीय आगमन संभावना {onset_prob}% और नमी {humidity}% दर्ज की गई है।",
+            "description_en": f"Onset-7D model reports {onset_prob}% probability at {temp_c}°C and {humidity}% relative humidity.",
+            "description_hi": f"वर्तमान तापमान {temp_c}°C व {humidity}% नमी पर 7-दिवसीय मानसून आगमन संभावना {onset_prob}% है।",
+            "recommended_en": "Prepare drainage bunds and plan sowing or basal operations based on local soil moisture.",
+            "recommended_hi": "स्थानीय मिट्टी की नमी देखकर बुवाई एवं खेत तैयारी के कार्य आगे बढ़ाएं।",
+            "status": "Acknowledged" if aid in _ACK_ALERTS else "Active",
+        })
+
+    if not alerts_list:
+        aid = f"ALT-NORM-{loc_key}"
+        alerts_list.append({
+            "id": aid,
+            "severity": "LOW",
+            "type": "Normal Weather Conditions",
+            "type_hi": "सामान्य मौसम स्थिति",
+            "location": f"{loc['block']} Block, {loc['district']}",
+            "time": synced_at,
+            "message_en": f"No severe weather warnings. Temp {temp_c}°C, Humidity {humidity}%, 7d rain {round(rain_7d, 1)} mm.",
+            "message_hi": f"कोई गंभीर चेतावनी नहीं। तापमान {temp_c}°C, नमी {humidity}%, 7-दिन वर्षा {round(rain_7d, 1)} mm।",
+            "description_en": f"Atmospheric conditions in {loc['block']} are stable ({temp_c}°C, {humidity}% RH, {round(rain_7d, 1)} mm 7-day forecast).",
+            "description_hi": f"{loc['block']} में मौसम सामान्य है (तापमान {temp_c}°C, नमी {humidity}%, 7-दिन वर्षा {round(rain_7d, 1)} mm)।",
+            "recommended_en": "Continue routine field monitoring and scheduled crop management.",
+            "recommended_hi": "नियमित फसल निगरानी और सामान्य कृषि कार्य जारी रखें।",
+            "status": "Acknowledged" if aid in _ACK_ALERTS else "Active",
+        })
+
+    return alerts_list
+
+
+# 7. Alert System API (Live Weather + Model Thresholds)
+@router.get("/alerts")
+async def get_alerts(location_id: Optional[str] = Query(None)):
+    loc = resolve_location(location_id)
+    weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
+    inference = run_live_model_inference(weather_data)
+    preds = inference["predictions"]
+    cum = weather_data.get("cumulative_forecast", {})
+    future = weather_data.get("future_daily", [])
+
+    rain_7d_fc = float(cum.get("next_7d_rainfall_mm") or 0.0)
+    onset_prob = int(round(preds["onset_7d"]["calibrated_score"] * 100)) if preds else int(min(95, max(5, rain_7d_fc * 1.2)))
+    break_prob = int(round(preds["break_7d"]["calibrated_score"] * 100)) if preds else (65 if rain_7d_fc < 5 else 20)
+    max_daily_rain = max([d.get("rainfall_mm", 0.0) for d in future[:7]], default=0.0)
+    max_precip_prob = max([d.get("precip_prob_max", 0) for d in future[:7]], default=0)
+    heavy_rain_risk = int(min(95, max(5, round(max_precip_prob * 0.7 + min(30, max_daily_rain * 0.8)))))
+
+    alerts_list = _build_dynamic_alerts(loc, weather_data, onset_prob, break_prob, heavy_rain_risk)
+    twilio_configured = bool(
+        os.environ.get("TWILIO_ACCOUNT_SID")
+        and os.environ.get("TWILIO_AUTH_TOKEN")
+        and os.environ.get("TWILIO_FROM_NUMBER")
+    )
+    return {
+        "alerts": alerts_list,
+        "location": loc,
+        "twilio_configured": twilio_configured,
+        "data_source": weather_data.get("source"),
+    }
+
+
+@router.get("/alerts/gateway-status")
+def get_gateway_status():
+    twilio_configured = bool(
+        os.environ.get("TWILIO_ACCOUNT_SID")
+        and os.environ.get("TWILIO_AUTH_TOKEN")
+        and os.environ.get("TWILIO_FROM_NUMBER")
+    )
+    return {
+        "twilio_configured": twilio_configured,
+        "web_alerts_active": True,
+        "whatsapp_share_ready": True,
+    }
+
 
 @router.post("/alerts/acknowledge")
 def acknowledge_alert(payload: Dict[str, Any] = Body(...)):
     alert_id = payload.get("alert_id")
-    return {"status": "success", "message": f"Alert {alert_id} acknowledged successfully."}
+    if alert_id:
+        _ACK_ALERTS.add(str(alert_id))
+    return {"status": "success", "alert_id": alert_id, "message": f"Alert {alert_id} acknowledged."}
 
 # 8. Hyperlocal Map Data
 @router.get("/map/data")

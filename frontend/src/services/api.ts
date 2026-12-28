@@ -19,7 +19,7 @@ const API_BASE_URL = getApiBaseUrl();
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 45000,
 });
 
 // Model & System info
@@ -56,6 +56,12 @@ export const fetchAlerts = (locationId?: string) =>
 export const acknowledgeAlert = (alertId: string) => 
   api.post('/api/alerts/acknowledge', { alert_id: alertId }).then(res => res.data);
 
+export const fetchGatewayStatus = () => 
+  api.get('/api/alerts/gateway-status').then(res => res.data);
+
+export const subscribeToAlerts = (phoneNumber: string, blockId: string, name: string, language: string) =>
+  api.post('/api/alerts/subscribe', { phone_number: phoneNumber, block_id: blockId, name, language }).then(res => res.data);
+
 export const fetchMapData = () => 
   api.get('/api/map/data').then(res => res.data.features);
 
@@ -63,8 +69,8 @@ export const fetchMapData = () =>
 export const fetchProductionSummary = () => api.get('/api/production/summary').then(res => res.data);
 export const fetchProductionBlocks = () => api.get('/api/production/blocks').then(res => res.data);
 export const fetchProductionBlock = (blockId: string) => api.get(`/api/production/block/${blockId}`).then(res => res.data);
-export const fetchExplainability = (blockId: string, model: string = 'onset_7d') => 
-  api.get(`/api/production/block/${blockId}/explainability?model=${model}`).then(res => res.data);
+export const fetchExplainability = (blockId: string, model: string = 'onset_7d', locationId?: string) => 
+  api.get(`/api/production/block/${blockId}/explainability?model=${model}${locationId ? `&location_id=${locationId}` : ''}`).then(res => res.data);
 
 // Kisan Authentication APIs
 export const sendOtp = (phone: string) => api.post('/api/auth/send-otp', { phone }).then(res => res.data);

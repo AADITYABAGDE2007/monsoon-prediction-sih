@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { fetchExplainability, fetchProductionBlocks } from '../services/api';
+import { fetchExplainability } from '../services/api';
+import { useApp } from '../context/AppContext';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 
 export default function Explainability() {
+  const { location } = useApp();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
-  const [blocks, setBlocks] = useState<any[]>([]);
-  const [selectedBlock, setSelectedBlock] = useState('BLK_00001');
   const [selectedModel, setSelectedModel] = useState('onset_7d');
 
   const models = [
@@ -19,17 +19,9 @@ export default function Explainability() {
   ];
 
   useEffect(() => {
-    fetchProductionBlocks().then(res => {
-      setBlocks(res.slice(0, 500)); // Just load a few blocks for dropdown to avoid lag
-    }).catch(console.error);
-  }, []);
-
-  useEffect(() => {
-    if (!selectedBlock) return;
-    
     setLoading(true);
     setError(null);
-    fetchExplainability(selectedBlock, selectedModel)
+    fetchExplainability(location.block_id || 'BLK_00001', selectedModel, String(location.id))
       .then(res => {
         setData(res);
         setLoading(false);
@@ -39,7 +31,7 @@ export default function Explainability() {
         setError("Could not load explainability data for this block.");
         setLoading(false);
       });
-  }, [selectedBlock, selectedModel]);
+  }, [location.id, location.block_id, selectedModel]);
 
   const chartData = React.useMemo(() => {
     if (!data || !data.contributions) return [];
@@ -57,18 +49,12 @@ export default function Explainability() {
   return (
     <div className="space-y-6">
       
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-wrap gap-4 items-center">
+      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-wrap gap-6 items-center justify-between">
         <div>
-          <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Select Block</label>
-          <select 
-            className="border border-slate-300 rounded px-3 py-2 text-sm w-48"
-            value={selectedBlock}
-            onChange={e => setSelectedBlock(e.target.value)}
-          >
-            {blocks.map(b => (
-              <option key={b.block_id} value={b.block_id}>{b.block_id}</option>
-            ))}
-          </select>
+          <span className="block text-xs font-bold text-slate-500 uppercase mb-1">Active Location</span>
+          <div className="text-sm font-extrabold text-slate-900">
+            {location.block} Block, {location.district} ({location.block_id})
+          </div>
         </div>
         <div>
           <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Target Model</label>
