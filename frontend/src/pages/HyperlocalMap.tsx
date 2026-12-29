@@ -167,12 +167,18 @@ export default function HyperlocalMap() {
           <MapContainer
             center={[22.5, 79.0]}
             zoom={5}
+            maxZoom={16}
             preferCanvas={true}
             style={{ height: '100%', width: '100%' }}
           >
             <TileLayer
-              attribution='&copy; OpenStreetMap &copy; CARTO'
-              url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+              attribution="Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ"
+              url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+              maxZoom={16}
+            />
+            <TileLayer
+              url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+              maxZoom={16}
             />
             {filtered.map((f) => (
               <CircleMarker
