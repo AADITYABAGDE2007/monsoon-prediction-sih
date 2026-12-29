@@ -127,14 +127,14 @@
   clip-path: inset(0 0 0 0);
 }
 
-/* Primary: Forest Green base -> Rain Blue line rises from bottom */
+/* Primary: Forest Green base -> Rain Blue fill rises from bottom */
 .mm-btn-primary {
   background-color: var(--mm-primary);
   color: #ffffff;
   border: 1.5px solid var(--mm-primary);
 }
 .mm-btn-primary::before {
-  background: linear-gradient(to bottom, #63a4e3 0px, #63a4e3 2px, var(--mm-primary-hover) 2px, var(--mm-primary-hover) 100%);
+  background-color: var(--mm-primary-hover);
 }
 .mm-btn-primary:not(:disabled):hover,
 .mm-btn-primary:not(:disabled):focus-visible {
@@ -142,14 +142,14 @@
   border-color: var(--mm-primary-hover);
 }
 
-/* Secondary: Mint base -> Forest Green line rises from bottom */
+/* Secondary: Mint base -> Forest Green fill rises from bottom */
 .mm-btn-secondary {
   background-color: var(--mm-mint);
   color: var(--mm-primary);
   border: 1.5px solid var(--mm-primary);
 }
 .mm-btn-secondary::before {
-  background: linear-gradient(to bottom, #45a377 0px, #45a377 2px, var(--mm-primary) 2px, var(--mm-primary) 100%);
+  background-color: var(--mm-primary);
 }
 .mm-btn-secondary:not(:disabled):hover,
 .mm-btn-secondary:not(:disabled):focus-visible {
@@ -157,14 +157,14 @@
   border-color: var(--mm-primary);
 }
 
-/* Outline: White base -> Forest Green line rises from bottom */
+/* Outline: White base -> Forest Green fill rises from bottom */
 .mm-btn-outline {
   background-color: #ffffff;
   color: var(--mm-ink);
   border: 1.5px solid #c8d4ca;
 }
 .mm-btn-outline::before {
-  background: linear-gradient(to bottom, #45a377 0px, #45a377 2px, var(--mm-primary) 2px, var(--mm-primary) 100%);
+  background-color: var(--mm-primary);
 }
 .mm-btn-outline:not(:disabled):hover,
 .mm-btn-outline:not(:disabled):focus-visible {
@@ -172,14 +172,14 @@
   border-color: var(--mm-primary);
 }
 
-/* Danger: White base -> Red line rises from bottom */
+/* Danger: White base -> Red fill rises from bottom */
 .mm-btn-danger {
   background-color: #ffffff;
   color: var(--mm-danger);
   border: 1.5px solid #e7b5b0;
 }
 .mm-btn-danger::before {
-  background: linear-gradient(to bottom, #e05246 0px, #e05246 2px, var(--mm-danger) 2px, var(--mm-danger) 100%);
+  background-color: var(--mm-danger);
 }
 .mm-btn-danger:not(:disabled):hover,
 .mm-btn-danger:not(:disabled):focus-visible {
@@ -194,7 +194,7 @@
   border: 1px solid #d4dfd6;
 }
 .mm-btn-wipe::before {
-  background: linear-gradient(to bottom, #45a377 0px, #45a377 2px, var(--mm-primary) 2px, var(--mm-primary) 100%);
+  background-color: var(--mm-primary);
 }
 .mm-btn-wipe:not(:disabled):hover,
 .mm-btn-wipe:not(:disabled):focus-visible {
@@ -202,14 +202,14 @@
   border-color: var(--mm-primary);
 }
 
-/* Footer button (on dark green background): White outline -> Mint/White rises from bottom */
+/* Footer button (on dark green background): White outline -> Mint rises from bottom */
 .mm-btn-footer {
   background-color: transparent;
   color: #ffffff;
   border: 1.5px solid rgba(255, 255, 255, 0.45);
 }
 .mm-btn-footer::before {
-  background: linear-gradient(to bottom, #9ee0be 0px, #9ee0be 2px, var(--mm-mint) 2px, var(--mm-mint) 100%);
+  background-color: var(--mm-mint);
 }
 .mm-btn-footer:not(:disabled):hover,
 .mm-btn-footer:not(:disabled):focus-visible {
