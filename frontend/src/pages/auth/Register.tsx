@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
@@ -8,6 +8,7 @@ import {
   fetchPanchayats,
   registerAccount,
 } from '../../services/api';
+import { detectDeviceLocation } from '../../services/geolocation';
 import {
   Phone,
   User as UserIcon,
@@ -19,6 +20,8 @@ import {
   LogIn,
   Globe,
   CloudRain,
+  LocateFixed,
+  Loader2,
 } from 'lucide-react';
 
 export default function Register() {
@@ -44,12 +47,15 @@ export default function Register() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [detectingGps, setDetectingGps] = useState(false);
+  const [gpsNote, setGpsNote] = useState<string | null>(null);
+  const pendingPanchayatIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     fetchStates()
       .then((res: string[]) => {
         setStates(res || []);
-        if (res?.length) setSelectedState(res[0]);
+        if (res?.length) setSelectedState((curr) => curr || res[0]);
       })
       .catch(console.error);
   }, []);
@@ -58,7 +64,7 @@ export default function Register() {
     if (!selectedState) return;
     fetchDistricts(selectedState).then((res: string[]) => {
       setDistricts(res || []);
-      setSelectedDistrict(res?.[0] || '');
+      setSelectedDistrict((curr) => (res?.includes(curr) ? curr : res?.[0] || ''));
     });
   }, [selectedState]);
 
@@ -66,7 +72,7 @@ export default function Register() {
     if (!selectedDistrict) return;
     fetchBlocks(selectedDistrict).then((res: string[]) => {
       setBlocks(res || []);
-      setSelectedBlock(res?.[0] || '');
+      setSelectedBlock((curr) => (res?.includes(curr) ? curr : res?.[0] || ''));
     });
   }, [selectedDistrict]);
 
@@ -74,9 +80,42 @@ export default function Register() {
     if (!selectedBlock) return;
     fetchPanchayats(selectedBlock).then((res: any[]) => {
       setPanchayats(res || []);
-      setSelectedPanchayatObj(res?.[0] || null);
+      const preferred = pendingPanchayatIdRef.current
+        ? res?.find((p: any) => Number(p.id) === Number(pendingPanchayatIdRef.current))
+        : null;
+      setSelectedPanchayatObj(preferred || res?.[0] || null);
+      pendingPanchayatIdRef.current = null;
     });
   }, [selectedBlock]);
+
+  const handleUseGps = async () => {
+    setDetectingGps(true);
+    setError(null);
+    setGpsNote(null);
+    try {
+      const { location: matched, distanceKm } = await detectDeviceLocation(lang);
+      pendingPanchayatIdRef.current = matched.id;
+      setSelectedState(matched.state);
+      setSelectedDistrict(matched.district);
+      setSelectedBlock(matched.block);
+      setSelectedPanchayatObj({
+        id: matched.id,
+        name: matched.panchayat,
+        block_id: matched.block_id,
+        lat: matched.lat,
+        lon: matched.lon,
+      });
+      setGpsNote(
+        lang === 'en'
+          ? `Detected: ${matched.block}, ${matched.district} (~${distanceKm} km away)`
+          : `मिला: ${matched.block}, ${matched.district} (~${distanceKm} किमी दूर)`
+      );
+    } catch (err: any) {
+      setError(err?.message || (lang === 'en' ? 'Could not detect location.' : 'लोकेशन नहीं मिल सकी।'));
+    } finally {
+      setDetectingGps(false);
+    }
+  };
 
   const handleNext = (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,6 +293,25 @@ export default function Register() {
           </form>
         ) : (
           <form onSubmit={handleComplete} className="space-y-3.5">
+            <button
+              type="button"
+              onClick={handleUseGps}
+              disabled={detectingGps}
+              className="w-full mm-btn-secondary py-2.5 text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              {detectingGps ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
+              <span>
+                {detectingGps
+                  ? lang === 'en' ? 'Finding location...' : 'लोकेशन खोज रहे हैं...'
+                  : lang === 'en' ? 'Use My Current Location' : 'मेरा वर्तमान स्थान चुनें'}
+              </span>
+            </button>
+            {gpsNote && (
+              <div className="p-2.5 bg-[#EAF4ED] border border-[#C8DECE] text-[#174B37] text-xs font-semibold flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 flex-shrink-0" />
+                <span>{gpsNote}</span>
+              </div>
+            )}
             {[
               { label: 'State / UT', value: selectedState, onChange: setSelectedState, opts: states.map((s) => ({ v: s, l: s })) },
               { label: 'District', value: selectedDistrict, onChange: setSelectedDistrict, opts: districts.map((d) => ({ v: d, l: d })) },

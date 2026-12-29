@@ -317,6 +317,13 @@ class MonsoonMitraBackendTests(unittest.TestCase):
         stats = self.client.get("/api/v1/locations/stats").json()
         self.assertEqual(stats["total_locations"], 1646)
 
+        nearest = self.client.get("/api/v1/locations/nearest?lat=21.90&lon=77.90")
+        self.assertEqual(nearest.status_code, 200)
+        self.assertIn("location", nearest.json())
+        self.assertIn("distance_km", nearest.json())
+        self.assertGreaterEqual(nearest.json()["distance_km"], 0.0)
+        self.assertEqual(self.client.get("/api/v1/locations/nearest?lat=200&lon=77").status_code, 422)
+
         mp = self.client.get("/api/v1/map/data?date=2025-06-27")
         self.assertEqual(mp.status_code, 200)
         self.assertEqual(len(mp.json()["features"]), 1631)

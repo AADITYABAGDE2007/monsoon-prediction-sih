@@ -14,15 +14,25 @@ import {
   Settings,
   CloudRain,
   X,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 
 interface AppSidebarProps {
   isOpen: boolean;
+  onToggleDesktop: () => void;
   mobileOpen: boolean;
+  onOpenMobile: () => void;
   onCloseMobile: () => void;
 }
 
-export default function AppSidebar({ isOpen, mobileOpen, onCloseMobile }: AppSidebarProps) {
+export default function AppSidebar({
+  isOpen,
+  onToggleDesktop,
+  mobileOpen,
+  onOpenMobile,
+  onCloseMobile,
+}: AppSidebarProps) {
   const { lang } = useApp();
 
   const items = [
@@ -48,17 +58,24 @@ export default function AppSidebar({ isOpen, mobileOpen, onCloseMobile }: AppSid
     };
   }, [mobileOpen]);
 
-  const navLinks = (onNavigate?: () => void) => (
-    <nav className="p-3 space-y-1 overflow-y-auto flex-1">
+  const navLinks = (collapsed: boolean, onNavigate?: () => void) => (
+    <nav className={`overflow-y-auto flex-1 space-y-1 ${collapsed ? 'p-2' : 'p-3'}`}>
       {items.map((item) => {
         const Icon = item.icon;
+        const label = lang === 'en' ? item.en : item.hi;
         return (
           <NavLink
             key={item.to}
             to={item.to}
             onClick={onNavigate}
+            title={collapsed ? label : undefined}
+            aria-label={label}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 text-[13px] font-medium border transition-colors whitespace-nowrap ${
+              `flex items-center border transition-colors whitespace-nowrap ${
+                collapsed
+                  ? 'justify-center p-2.5'
+                  : 'gap-3 px-3.5 py-2.5 text-[13px] font-medium'
+              } ${
                 isActive
                   ? 'bg-[#EAF4ED] text-[#174B37] border-[#174B37] font-semibold'
                   : 'text-[#3B4F45] border-transparent hover:bg-[#F7F9F6] hover:text-[#14241D]'
@@ -66,7 +83,7 @@ export default function AppSidebar({ isOpen, mobileOpen, onCloseMobile }: AppSid
             }
           >
             <Icon className="h-4 w-4 flex-shrink-0" />
-            <span>{lang === 'en' ? item.en : item.hi}</span>
+            {!collapsed && <span>{label}</span>}
           </NavLink>
         );
       })}
@@ -75,15 +92,55 @@ export default function AppSidebar({ isOpen, mobileOpen, onCloseMobile }: AppSid
 
   return (
     <>
-      {/* Desktop collapsible sidebar */}
+      {/* Desktop ChatGPT-style collapsible sidebar / slim icon rail */}
       <aside
-        aria-hidden={!isOpen}
-        className={`hidden md:flex flex-col bg-white sticky top-16 h-[calc(100vh-4rem)] flex-shrink-0 overflow-hidden transition-[width,border-color] duration-250 ease-out ${
-          isOpen ? 'w-60 border-r border-[#E1E8E2]' : 'w-0 border-r-0 pointer-events-none'
+        className={`hidden md:flex flex-col bg-white border-r border-[#E1E8E2] sticky top-16 h-[calc(100vh-4rem)] flex-shrink-0 overflow-hidden transition-[width] duration-200 ease-out ${
+          isOpen ? 'w-60' : 'w-14'
         }`}
       >
-        <div className="w-60 flex flex-col h-full">{navLinks()}</div>
+        <div
+          className={`h-12 border-b border-[#E1E8E2] flex items-center flex-shrink-0 ${
+            isOpen ? 'justify-between px-3' : 'justify-center'
+          }`}
+        >
+          {isOpen && (
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#61746A] whitespace-nowrap">
+              {lang === 'en' ? 'Menu' : 'मेनू'}
+            </span>
+          )}
+          <button
+            onClick={onToggleDesktop}
+            className="mm-btn-outline p-1.5 inline-flex items-center justify-center cursor-pointer flex-shrink-0"
+            title={
+              isOpen
+                ? lang === 'en' ? 'Close sidebar' : 'साइडबार बंद करें'
+                : lang === 'en' ? 'Open sidebar' : 'साइडबार खोलें'
+            }
+            aria-label={isOpen ? 'Close sidebar' : 'Open sidebar'}
+            aria-expanded={isOpen}
+          >
+            {isOpen ? (
+              <PanelLeftClose className="h-4 w-4" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+
+        {navLinks(!isOpen)}
       </aside>
+
+      {/* Mobile edge trigger button (keeps navbar completely clean) */}
+      {!mobileOpen && (
+        <button
+          onClick={onOpenMobile}
+          className="md:hidden fixed bottom-5 left-4 z-[1050] mm-btn-primary p-3 shadow-lg inline-flex items-center justify-center cursor-pointer"
+          aria-label={lang === 'en' ? 'Open menu' : 'मेनू खोलें'}
+          title={lang === 'en' ? 'Open menu' : 'मेनू खोलें'}
+        >
+          <PanelLeftOpen className="h-5 w-5" />
+        </button>
+      )}
 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
@@ -106,12 +163,12 @@ export default function AppSidebar({ isOpen, mobileOpen, onCloseMobile }: AppSid
               <button
                 onClick={onCloseMobile}
                 className="mm-btn-outline p-2 cursor-pointer"
-                aria-label={lang === 'en' ? 'Close sidebar' : 'साइडबार बंद करें'}
+                aria-label={lang === 'en' ? 'Close menu' : 'मेनू बंद करें'}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {navLinks(onCloseMobile)}
+            {navLinks(false, onCloseMobile)}
           </aside>
         </div>
       )}

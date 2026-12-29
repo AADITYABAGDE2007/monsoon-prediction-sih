@@ -124,6 +124,8 @@ export const fetchPanchayats = (block: string) =>
   api.get(`/api/v1/locations/panchayats?block=${encodeURIComponent(block)}`).then((r) => r.data.panchayats);
 export const searchLocations = (query: string) =>
   api.get(`/api/v1/locations/search?q=${encodeURIComponent(query)}`).then((r) => r.data.results);
+export const fetchNearestLocation = (lat: number, lon: number) =>
+  api.get(`/api/v1/locations/nearest?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`).then((r) => r.data);
 
 // Farmer & Shared Forecast APIs
 export const fetchDashboard = (locationId?: string) =>

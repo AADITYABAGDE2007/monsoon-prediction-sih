@@ -3,8 +3,8 @@
 :root {
   /* Monsoon Mitra Brand Palette */
   --mm-primary: #174b37;       /* Deep Forest Green */
-  --mm-primary-hover: #27659e; /* Rain Blue Wipe Accent */
-  --mm-primary-dark: #103526;
+  --mm-primary-hover: #0a2419; /* Rich Dark Pine Hover Fill */
+  --mm-primary-dark: #0e3324;
   --mm-mint: #eaf4ed;          /* Natural Mint */
   --mm-accent: #3478b9;        /* Rain Blue */
   --mm-warning: #e5a33d;       /* Warm Amber */
@@ -127,7 +127,7 @@
   clip-path: inset(0 0 0 0);
 }
 
-/* Primary: Forest Green base -> Rain Blue fill rises from bottom */
+/* Primary: Forest Green base -> Deep Dark Pine fill rises from bottom */
 .mm-btn-primary {
   background-color: var(--mm-primary);
   color: #ffffff;

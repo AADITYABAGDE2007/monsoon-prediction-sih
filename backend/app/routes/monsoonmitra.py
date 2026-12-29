@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import json
+import math
 import os
 from typing import Optional, Dict, Any, List
 
@@ -366,6 +367,31 @@ def search_locations(q: str = Query(..., min_length=1, max_length=80)):
             if len(results) >= 15:
                 break
     return {"results": results}
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
+
+
+@router.get("/locations/nearest")
+def get_nearest_location(
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lon: float = Query(..., ge=-180.0, le=180.0),
+):
+    nearest = min(
+        LOCATIONS,
+        key=lambda item: _haversine_km(lat, lon, float(item["lat"]), float(item["lon"])),
+    )
+    distance_km = _haversine_km(lat, lon, float(nearest["lat"]), float(nearest["lon"]))
+    return {
+        "location": nearest,
+        "distance_km": round(distance_km, 1),
+    }
 
 
 @router.get("/weather/live")

@@ -2,13 +2,39 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { fetchAlertPreferences, updateAlertPreferences } from '../services/api';
+import { detectDeviceLocation } from '../services/geolocation';
 import { PageHeader } from '../components/ui/Primitives';
-import { Settings, CheckCircle2, MapPin, ChevronRight } from 'lucide-react';
+import { Settings, CheckCircle2, MapPin, ChevronRight, LocateFixed, Loader2 } from 'lucide-react';
 
 export default function SettingsPage() {
-  const { lang, setLang, user, location } = useApp();
+  const { lang, setLang, user, location, setLocation } = useApp();
   const [prefs, setPrefs] = useState<any>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [detectingGps, setDetectingGps] = useState(false);
+  const [gpsMsg, setGpsMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const handleUseGps = async () => {
+    setDetectingGps(true);
+    setGpsMsg(null);
+    try {
+      const { location: matched, distanceKm } = await detectDeviceLocation(lang);
+      setLocation(matched);
+      setGpsMsg({
+        type: 'ok',
+        text:
+          lang === 'en'
+            ? `Updated to ${matched.block}, ${matched.district} (~${distanceKm} km away).`
+            : `${matched.block}, ${matched.district} पर अपडेट हुआ (~${distanceKm} किमी दूर)।`,
+      });
+    } catch (err: any) {
+      setGpsMsg({
+        type: 'err',
+        text: err?.message || (lang === 'en' ? 'Could not detect location.' : 'लोकेशन नहीं मिल सकी।'),
+      });
+    } finally {
+      setDetectingGps(false);
+    }
+  };
 
   useEffect(() => {
     if (user) {
@@ -70,25 +96,47 @@ export default function SettingsPage() {
         </div>
 
         {/* Saved Location */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E1E8E2]">
-          <div className="space-y-0.5">
-            <h4 className="text-sm font-bold text-[#14241D]">
-              {lang === 'en' ? 'My Location' : 'मेरा स्थान'}
-            </h4>
-            <p className="text-xs text-[#61746A] inline-flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5 text-[#174B37]" />
-              <span>
-                {location.panchayat}, {location.block}, {location.district}, {location.state}
-              </span>
-            </p>
+        <div className="space-y-2.5 pb-5 border-b border-[#E1E8E2]">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <h4 className="text-sm font-bold text-[#14241D]">
+                {lang === 'en' ? 'My Location' : 'मेरा स्थान'}
+              </h4>
+              <p className="text-xs text-[#61746A] inline-flex items-center gap-1">
+                <MapPin className="h-3.5 w-3.5 text-[#174B37]" />
+                <span>
+                  {location.panchayat}, {location.block}, {location.district}, {location.state}
+                </span>
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleUseGps}
+                disabled={detectingGps}
+                className="mm-btn-primary px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {detectingGps ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LocateFixed className="h-3.5 w-3.5" />}
+                <span>
+                  {detectingGps
+                    ? lang === 'en' ? 'Detecting...' : 'खोज रहे हैं...'
+                    : lang === 'en' ? 'Use GPS' : 'GPS उपयोग करें'}
+                </span>
+              </button>
+              <Link
+                to="/location"
+                className="mm-btn-secondary px-4 py-2 text-xs font-bold inline-flex items-center gap-1"
+              >
+                <span>{lang === 'en' ? 'Change' : 'बदलें'}</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
-          <Link
-            to="/location"
-            className="mm-btn-secondary px-4 py-2 text-xs font-bold inline-flex items-center gap-1"
-          >
-            <span>{lang === 'en' ? 'Change' : 'बदलें'}</span>
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Link>
+          {gpsMsg && (
+            <div className={`text-xs font-semibold ${gpsMsg.type === 'ok' ? 'text-[#174B37]' : 'text-[#B42318]'}`}>
+              {gpsMsg.text}
+            </div>
+          )}
         </div>
 
         {/* Alert Preferences */}

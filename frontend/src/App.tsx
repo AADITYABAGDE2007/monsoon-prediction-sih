@@ -71,20 +71,15 @@ function AppShell() {
 
   return (
     <div className="flex flex-col min-h-screen bg-[#F7F9F6] text-[#14241D]">
-      {showAppShell && (
-        <TopNavbar
-          sidebarOpen={sidebarOpen}
-          onToggleSidebar={toggleSidebar}
-          mobileSidebarOpen={mobileSidebarOpen}
-          onToggleMobileSidebar={() => setMobileSidebarOpen((v) => !v)}
-        />
-      )}
+      {showAppShell && <TopNavbar />}
 
       <div className="flex flex-1 min-h-0">
         {showAppShell && (
           <AppSidebar
             isOpen={sidebarOpen}
+            onToggleDesktop={toggleSidebar}
             mobileOpen={mobileSidebarOpen}
+            onOpenMobile={() => setMobileSidebarOpen(true)}
             onCloseMobile={() => setMobileSidebarOpen(false)}
           />
         )}
