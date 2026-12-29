@@ -1,15 +1,89 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useApp } from '../context/AppContext';
-import { fetchMapData } from '../services/api';
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useApp, type LocationInfo } from '../context/AppContext';
+import { fetchMapData, fetchNearestLocation } from '../services/api';
+import {
+  MapContainer,
+  TileLayer,
+  CircleMarker,
+  Marker,
+  Popup,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet';
+import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { PageHeader, ErrorState } from '../components/ui/Primitives';
-import { Map as MapIcon, ArrowRight, Search } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import {
+  Map as MapIcon,
+  ArrowRight,
+  Search,
+  LocateFixed,
+  Loader2,
+  MapPin,
+  Check,
+  X,
+  ArrowLeft,
+  Layers,
+} from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+
+type BasemapStyle = 'street' | 'satellite';
+
+const PIN_ICON = L.divIcon({
+  className: '',
+  html: `
+    <div style="width:32px;height:40px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
+      <svg width="32" height="40" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M16 0C7.163 0 0 7.163 0 16C0 27.6 16 40 16 40C16 40 32 27.6 32 16C32 7.163 24.837 0 16 0Z" fill="#B42318"/>
+        <path d="M16 1.5C7.992 1.5 1.5 7.992 1.5 16C1.5 26.2 14.3 36.7 16 38.05C17.7 36.7 30.5 26.2 30.5 16C30.5 7.992 24.008 1.5 16 1.5Z" stroke="#FFFFFF" stroke-width="2"/>
+        <circle cx="16" cy="15.5" r="5.5" fill="#FFFFFF"/>
+      </svg>
+    </div>
+  `,
+  iconSize: [32, 40],
+  iconAnchor: [16, 40],
+  popupAnchor: [0, -36],
+});
+
+function MapBehavior({
+  flyTarget,
+  onMapClick,
+}: {
+  flyTarget: { lat: number; lon: number; zoom: number; ts: number } | null;
+  onMapClick: (lat: number, lon: number) => void;
+}) {
+  const map = useMap();
+
+  // Keep tiles crisp whenever sidebar collapses/expands or viewport resizes
+  useEffect(() => {
+    const container = map.getContainer();
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [map]);
+
+  // Smooth fly when GPS or selection requests a recenter
+  useEffect(() => {
+    if (!flyTarget) return;
+    map.flyTo([flyTarget.lat, flyTarget.lon], flyTarget.zoom, { duration: 0.7 });
+  }, [flyTarget, map]);
+
+  useMapEvents({
+    click(e) {
+      onMapClick(e.latlng.lat, e.latlng.lng);
+    },
+  });
+
+  return null;
+}
 
 export default function HyperlocalMap() {
-  const { lang, setLocation } = useApp();
+  const { lang, location, setLocation } = useApp();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isPickMode = searchParams.get('pick') === '1';
 
   const [features, setFeatures] = useState<any[]>([]);
   const [availableDates, setAvailableDates] = useState<any[]>([]);
@@ -18,10 +92,27 @@ export default function HyperlocalMap() {
   const [selectedState, setSelectedState] = useState('ALL');
   const [selectedRisk, setSelectedRisk] = useState('ALL');
   const [activeLayer, setActiveLayer] = useState<'risk' | 'onset' | 'break'>('risk');
+  const [basemap, setBasemap] = useState<BasemapStyle>('street');
   const [searchText, setSearchText] = useState('');
   const [counts, setCounts] = useState({ HIGH: 0, MODERATE: 0, LOW: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Interactive pin selection state
+  const [pickedCoords, setPickedCoords] = useState<[number, number] | null>(
+    isPickMode ? [location.lat, location.lon] : null
+  );
+  const [pickedBlock, setPickedBlock] = useState<LocationInfo | null>(
+    isPickMode ? location : null
+  );
+  const [pickedDistanceKm, setPickedDistanceKm] = useState<number | null>(null);
+  const [resolvingPin, setResolvingPin] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [flyTarget, setFlyTarget] = useState<{ lat: number; lon: number; zoom: number; ts: number } | null>(null);
+
+  // Prevent canvas CircleMarker clicks from also triggering underlying map click
+  const lastMarkerClickRef = useRef<number>(0);
 
   const loadMap = useCallback((dt: string, st: string) => {
     setLoading(true);
@@ -48,7 +139,7 @@ export default function HyperlocalMap() {
     const q = searchText.trim().toLowerCase();
     return features.filter((f) => {
       if (selectedRisk !== 'ALL' && f.risk_level !== selectedRisk) return false;
-      if (q && !(f.block.toLowerCase().includes(q) || f.district.toLowerCase().includes(q))) {
+      if (q && !(f.block.toLowerCase().includes(q) || f.district.toLowerCase().includes(q) || f.state.toLowerCase().includes(q))) {
         return false;
       }
       return true;
@@ -61,74 +152,225 @@ export default function HyperlocalMap() {
       if (f.risk_level === 'MODERATE') return '#E5A33D';
       return '#174B37';
     }
-    if (activeLayer === 'onset') return f.onset_probability >= 21 ? '#3478B9' : '#B7D4EB';
-    return f.break_probability >= 5 ? '#E5A33D' : '#F4DFB4';
+    if (activeLayer === 'onset') return f.onset_probability >= 21 ? '#2466A8' : '#A9CBEB';
+    return f.break_probability >= 5 ? '#D98E1F' : '#F3DCAC';
   };
 
-  const handleOpenBlock = (f: any) => {
-    setLocation({
+  const resolveNearestAt = useCallback(
+    async (lat: number, lon: number, zoomLevel?: number) => {
+      setPickedCoords([lat, lon]);
+      setResolvingPin(true);
+      setPinError(null);
+      if (zoomLevel) {
+        setFlyTarget({ lat, lon, zoom: zoomLevel, ts: Date.now() });
+      }
+      try {
+        const res = await fetchNearestLocation(lat, lon);
+        if (res?.location) {
+          const loc = res.location;
+          setPickedBlock({
+            id: loc.id,
+            state: loc.state,
+            district: loc.district,
+            block: loc.block,
+            panchayat: loc.panchayat,
+            block_id: loc.block_id,
+            lat: Number(loc.lat),
+            lon: Number(loc.lon),
+          });
+          setPickedDistanceKm(Number(res.distance_km ?? 0));
+        }
+      } catch {
+        setPinError(
+          lang === 'en'
+            ? 'Could not find a matching block here. Try clicking closer to India.'
+            : 'यहाँ नजदीकी ब्लॉक नहीं मिल सका। कृपया नक्शे पर दूसरी जगह चुनें।'
+        );
+      } finally {
+        setResolvingPin(false);
+      }
+    },
+    [lang]
+  );
+
+  const handleMapClick = useCallback(
+    (lat: number, lon: number) => {
+      if (Date.now() - lastMarkerClickRef.current < 200) return;
+      resolveNearestAt(lat, lon);
+    },
+    [resolveNearestAt]
+  );
+
+  const handleSelectDot = (f: any) => {
+    lastMarkerClickRef.current = Date.now();
+    setPinError(null);
+    setPickedCoords([Number(f.lat), Number(f.lon)]);
+    setPickedBlock({
       id: f.id,
       state: f.state,
       district: f.district,
       block: f.block,
       panchayat: f.panchayat,
       block_id: f.block_id,
-      lat: f.lat,
-      lon: f.lon,
+      lat: Number(f.lat),
+      lon: Number(f.lon),
     });
+    setPickedDistanceKm(0);
+  };
+
+  const handleConfirmLocation = (loc: LocationInfo) => {
+    setLocation(loc);
     navigate('/dashboard');
   };
 
+  const handleLocateMe = () => {
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+      setPinError(
+        lang === 'en'
+          ? 'Location service is not supported on this browser.'
+          : 'इस ब्राउज़र में लोकेशन सेवा उपलब्ध नहीं है।'
+      );
+      return;
+    }
+    setLocatingGps(true);
+    setPinError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocatingGps(false);
+        resolveNearestAt(pos.coords.latitude, pos.coords.longitude, 10);
+      },
+      (err) => {
+        setLocatingGps(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setPinError(
+            lang === 'en'
+              ? 'Location permission denied. Allow location access in your browser or device.'
+              : 'लोकेशन अनुमति बंद है। कृपया मोबाइल या ब्राउज़र में लोकेशन चालू करें।'
+          );
+        } else {
+          setPinError(
+            lang === 'en'
+              ? 'Could not read your device GPS location right now.'
+              : 'अभी आपके डिवाइस की GPS लोकेशन नहीं मिल सकी।'
+          );
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && filtered.length > 0) {
+      const top = filtered[0];
+      handleSelectDot(top);
+      setFlyTarget({ lat: Number(top.lat), lon: Number(top.lon), zoom: 10, ts: Date.now() });
+    }
+  };
+
+  const initialCenter: [number, number] = isPickMode ? [location.lat, location.lon] : [22.5, 79.0];
+  const initialZoom = isPickMode ? 7 : 5;
+
   return (
-    <div className="p-5 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-5">
+    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-4">
       <PageHeader
-        eyebrow={lang === 'en' ? 'Regional View' : 'क्षेत्रीय दृश्य'}
-        title={lang === 'en' ? 'Weather & Risk Map' : 'मौसम एवं जोखिम नक्शा'}
+        eyebrow={isPickMode ? (lang === 'en' ? 'Choose Location' : 'स्थान चयन') : (lang === 'en' ? 'Regional View' : 'क्षेत्रीय दृश्य')}
+        title={
+          isPickMode
+            ? lang === 'en' ? 'Pick Your Location on Map' : 'नक्शे पर अपना स्थान चुनें'
+            : lang === 'en' ? 'Weather & Risk Map' : 'मौसम एवं जोखिम नक्शा'
+        }
         subtitle={
-          lang === 'en'
-            ? `${filtered.length.toLocaleString()} blocks shown — click any dot to open forecast`
-            : `${filtered.length.toLocaleString()} ब्लॉक — पूर्वानुमान देखने के लिए किसी भी बिंदु पर क्लिक करें`
+          isPickMode
+            ? lang === 'en'
+              ? 'Tap anywhere on the map or click a block dot to drop a pin, then confirm.'
+              : 'नक्शे पर कहीं भी क्लिक करें या किसी बिंदु पर टैप करके पिन लगाएं और पुष्टि करें।'
+            : lang === 'en'
+            ? `${filtered.length.toLocaleString()} blocks shown — click anywhere on the map to pick a location`
+            : `${filtered.length.toLocaleString()} ब्लॉक — किसी भी जगह क्लिक करके अपना स्थान चुनें`
         }
         icon={MapIcon}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {isPickMode && (
+              <button
+                type="button"
+                onClick={() => navigate('/location')}
+                className="mm-btn-outline px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>{lang === 'en' ? 'Back' : 'वापस'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleLocateMe}
+              disabled={locatingGps}
+              className="mm-btn-primary px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {locatingGps ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LocateFixed className="h-3.5 w-3.5" />}
+              <span>
+                {locatingGps
+                  ? lang === 'en' ? 'Finding...' : 'खोज रहे हैं...'
+                  : lang === 'en' ? 'My Location' : 'मेरी लोकेशन'}
+              </span>
+            </button>
+          </div>
+        }
       />
 
       {/* Filter Toolbar */}
-      <div className="mm-card rounded-2xl p-4 flex flex-wrap items-center gap-3">
+      <div className="mm-card p-3.5 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[180px]">
           <Search className="h-4 w-4 text-[#61746A] absolute left-3 top-2.5" />
           <input
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder={lang === 'en' ? 'Search block or district...' : 'ब्लॉक या ज़िला खोजें...'}
-            className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-xs focus:ring-2 focus:ring-[#174B37] focus:outline-none"
+            onKeyDown={handleSearchKeyDown}
+            placeholder={
+              lang === 'en'
+                ? 'Search block, district, or state (Enter to zoom)...'
+                : 'ब्लॉक, ज़िला या राज्य खोजें (Enter दबाकर ज़ूम करें)...'
+            }
+            className="w-full pl-9 pr-3 py-2 bg-[#F7F9F6] border border-[#C8D4CA] text-xs focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
           />
         </div>
 
         <select
           value={snapshotDate}
           onChange={(e) => setSnapshotDate(e.target.value)}
-          className="text-xs font-semibold bg-[#F7F9F6] border border-[#C8D4CA] rounded-xl px-3 py-1.5"
+          className="text-xs font-semibold bg-[#F7F9F6] border border-[#C8D4CA] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#174B37]"
         >
-          {(availableDates.length ? availableDates : [
-            { date: '2025-06-21', label: '21 Jun 2025' },
-            { date: '2025-06-27', label: '27 Jun 2025' },
-            { date: '2025-09-30', label: '30 Sep 2025' },
-          ]).map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}
+          {(availableDates.length
+            ? availableDates
+            : [
+                { date: '2025-06-21', label: '21 Jun 2025' },
+                { date: '2025-06-27', label: '27 Jun 2025' },
+                { date: '2025-09-30', label: '30 Sep 2025' },
+              ]
+          ).map((d) => (
+            <option key={d.date} value={d.date}>
+              {d.label}
+            </option>
+          ))}
         </select>
 
         <select
           value={selectedState}
           onChange={(e) => setSelectedState(e.target.value)}
-          className="text-xs font-semibold bg-[#F7F9F6] border border-[#C8D4CA] rounded-xl px-3 py-1.5"
+          className="text-xs font-semibold bg-[#F7F9F6] border border-[#C8D4CA] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#174B37]"
         >
           <option value="ALL">{lang === 'en' ? 'All States' : 'सभी राज्य'}</option>
-          {states.map((s) => <option key={s} value={s}>{s}</option>)}
+          {states.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
         </select>
 
         <select
           value={selectedRisk}
           onChange={(e) => setSelectedRisk(e.target.value)}
-          className="text-xs font-semibold bg-[#F7F9F6] border border-[#C8D4CA] rounded-xl px-3 py-1.5"
+          className="text-xs font-semibold bg-[#F7F9F6] border border-[#C8D4CA] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#174B37]"
         >
           <option value="ALL">{lang === 'en' ? `All Levels (${features.length})` : `सभी स्तर (${features.length})`}</option>
           <option value="HIGH">{lang === 'en' ? `High (${counts.HIGH})` : `उच्च (${counts.HIGH})`}</option>
@@ -155,8 +397,12 @@ export default function HyperlocalMap() {
         </div>
       </div>
 
-      {/* Map */}
-      <div className="mm-card rounded-2xl overflow-hidden h-[68vh] relative">
+      {/* Interactive Map */}
+      <div
+        className={`mm-card overflow-hidden h-[70vh] min-h-[460px] relative ${
+          isPickMode ? '[&_.leaflet-container]:cursor-crosshair' : ''
+        }`}
+      >
         {loading ? (
           <div className="h-full flex items-center justify-center bg-[#F7F9F6] text-xs font-semibold text-[#174B37]">
             {lang === 'en' ? 'Loading map...' : 'नक्शा लोड हो रहा है...'}
@@ -165,69 +411,149 @@ export default function HyperlocalMap() {
           <ErrorState message={error} onRetry={() => loadMap(snapshotDate, selectedState)} />
         ) : (
           <MapContainer
-            center={[22.5, 79.0]}
-            zoom={5}
-            maxZoom={16}
+            center={initialCenter}
+            zoom={initialZoom}
+            maxZoom={19}
             preferCanvas={true}
             style={{ height: '100%', width: '100%' }}
           >
-            <TileLayer
-              attribution="Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ"
-              url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
-              maxZoom={16}
-            />
-            <TileLayer
-              url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
-              maxZoom={16}
-            />
-            {filtered.map((f) => (
-              <CircleMarker
-                key={f.id}
-                center={[f.lat, f.lon]}
-                radius={5.5}
-                pathOptions={{
-                  fillColor: markerColor(f),
-                  color: '#ffffff',
-                  weight: 1,
-                  fillOpacity: 0.88,
-                }}
-              >
-                <Popup>
-                  <div className="min-w-[205px] space-y-2">
-                    <div className="border-b border-[#E1E8E2] pb-2">
-                      <div className="text-sm font-extrabold text-[#14241D]">{f.block}</div>
-                      <div className="text-[11px] text-[#61746A]">{f.district}, {f.state}</div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="bg-[#EBF3FA] p-2 rounded-lg">
-                        <span className="text-[10px] text-[#245A8E] block font-bold">
-                          {lang === 'en' ? 'ONSET' : 'आगमन'}
-                        </span>
-                        <span className="text-sm font-extrabold text-[#1D466E] font-mono-num">{f.onset_probability}%</span>
+            <MapBehavior flyTarget={flyTarget} onMapClick={handleMapClick} />
+
+            {/* Google-Maps-style Street or Satellite basemap (keyless Esri ArcGIS) */}
+            {basemap === 'street' ? (
+              <TileLayer
+                key="street"
+                attribution="Tiles &copy; Esri"
+                url="https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+                maxNativeZoom={18}
+                maxZoom={19}
+              />
+            ) : (
+              <>
+                <TileLayer
+                  key="satellite-base"
+                  attribution="Tiles &copy; Esri"
+                  url="https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+                  maxNativeZoom={18}
+                  maxZoom={19}
+                />
+                <TileLayer
+                  key="satellite-labels"
+                  url="https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+                  maxNativeZoom={18}
+                  maxZoom={19}
+                  zIndex={250}
+                />
+              </>
+            )}
+
+            {/* Block dots */}
+            {filtered.map((f) => {
+              const isSelected = pickedBlock && Number(pickedBlock.id) === Number(f.id);
+              return (
+                <CircleMarker
+                  key={f.id}
+                  center={[f.lat, f.lon]}
+                  radius={isSelected ? 9 : 6}
+                  eventHandlers={{
+                    click: () => handleSelectDot(f),
+                  }}
+                  pathOptions={{
+                    fillColor: markerColor(f),
+                    color: isSelected ? '#14241D' : '#ffffff',
+                    weight: isSelected ? 2.5 : 1.5,
+                    fillOpacity: 0.92,
+                  }}
+                >
+                  <Popup>
+                    <div className="min-w-[210px] space-y-2.5">
+                      <div className="border-b border-[#E1E8E2] pb-2">
+                        <div className="text-sm font-extrabold text-[#14241D]">{f.block}</div>
+                        <div className="text-[11px] text-[#61746A]">
+                          {f.district}, {f.state}
+                        </div>
                       </div>
-                      <div className="bg-[#FDF4E3] p-2 rounded-lg">
-                        <span className="text-[10px] text-[#8F5D10] block font-bold">
-                          {lang === 'en' ? 'DRY SPELL' : 'सूखा'}
-                        </span>
-                        <span className="text-sm font-extrabold text-[#70480B] font-mono-num">{f.break_probability}%</span>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="bg-[#EBF3FA] p-2 border border-[#C5DCEF]">
+                          <span className="text-[10px] text-[#245A8E] block font-bold">
+                            {lang === 'en' ? 'ONSET' : 'आगमन'}
+                          </span>
+                          <span className="text-sm font-extrabold text-[#1D466E] font-mono-num">
+                            {f.onset_probability}%
+                          </span>
+                        </div>
+                        <div className="bg-[#FDF4E3] p-2 border border-[#F0D4A0]">
+                          <span className="text-[10px] text-[#8F5D10] block font-bold">
+                            {lang === 'en' ? 'DRY SPELL' : 'सूखा'}
+                          </span>
+                          <span className="text-sm font-extrabold text-[#70480B] font-mono-num">
+                            {f.break_probability}%
+                          </span>
+                        </div>
                       </div>
+                      <button
+                        onClick={() =>
+                          handleConfirmLocation({
+                            id: f.id,
+                            state: f.state,
+                            district: f.district,
+                            block: f.block,
+                            panchayat: f.panchayat,
+                            block_id: f.block_id,
+                            lat: Number(f.lat),
+                            lon: Number(f.lon),
+                          })
+                        }
+                        className="w-full py-2 mm-btn-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        {isPickMode ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" />
+                            <span>{lang === 'en' ? 'Choose This Location' : 'यह स्थान चुनें'}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>{lang === 'en' ? 'Open Forecast' : 'पूर्वानुमान देखें'}</span>
+                            <ArrowRight className="h-3 w-3" />
+                          </>
+                        )}
+                      </button>
                     </div>
-                    <button
-                      onClick={() => handleOpenBlock(f)}
-                      className="w-full py-2 mm-btn-primary text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <span>{lang === 'en' ? 'Open Forecast' : 'पूर्वानुमान देखें'}</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
-                </Popup>
-              </CircleMarker>
-            ))}
+                  </Popup>
+                </CircleMarker>
+              );
+            })}
+
+            {/* Dropped selection pin */}
+            {pickedCoords && <Marker position={pickedCoords} icon={PIN_ICON} />}
           </MapContainer>
         )}
 
-        {/* Map Legend */}
-        <div className="absolute bottom-4 right-4 z-[1000] bg-white/95 backdrop-blur-sm p-3.5 rounded-xl border border-[#E1E8E2] shadow-md text-xs space-y-1.5">
+        {/* Map / Satellite Switcher (top-right, Google Maps style) */}
+        <div className="absolute top-3 right-3 z-[1000] bg-white border border-[#C8D4CA] shadow-md p-1 flex items-center gap-1">
+          <Layers className="h-3.5 w-3.5 text-[#61746A] mx-1 hidden sm:block" />
+          <button
+            type="button"
+            onClick={() => setBasemap('street')}
+            className={`px-3 py-1.5 text-xs font-bold cursor-pointer ${
+              basemap === 'street' ? 'mm-btn-primary' : 'mm-btn-outline'
+            }`}
+          >
+            {lang === 'en' ? 'Map' : 'नक्शा'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setBasemap('satellite')}
+            className={`px-3 py-1.5 text-xs font-bold cursor-pointer ${
+              basemap === 'satellite' ? 'mm-btn-primary' : 'mm-btn-outline'
+            }`}
+          >
+            {lang === 'en' ? 'Satellite' : 'सैटेलाइट'}
+          </button>
+        </div>
+
+        {/* Map Legend (desktop/tablet bottom-right) */}
+        <div className="hidden sm:block absolute bottom-3 right-3 z-[1000] bg-white/95 backdrop-blur-sm p-3 border border-[#C8D4CA] shadow-md text-xs space-y-1.5">
           <div className="font-extrabold text-[#14241D] uppercase tracking-wider text-[10px]">
             {activeLayer === 'risk'
               ? lang === 'en' ? 'Risk Level' : 'जोखिम स्तर'
@@ -243,17 +569,147 @@ export default function HyperlocalMap() {
             </>
           ) : activeLayer === 'onset' ? (
             <>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#3478B9]" /><span>{lang === 'en' ? 'Likely' : 'संभावना अधिक'}</span></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#B7D4EB]" /><span>{lang === 'en' ? 'Low chance' : 'कम संभावना'}</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#2466A8]" /><span>{lang === 'en' ? 'Likely' : 'संभावना अधिक'}</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#A9CBEB]" /><span>{lang === 'en' ? 'Low chance' : 'कम संभावना'}</span></div>
             </>
           ) : (
             <>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#E5A33D]" /><span>{lang === 'en' ? 'Watch' : 'सावधान'}</span></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#F4DFB4]" /><span>{lang === 'en' ? 'Normal' : 'सामान्य'}</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#D98E1F]" /><span>{lang === 'en' ? 'Watch' : 'सावधान'}</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#F3DCAC]" /><span>{lang === 'en' ? 'Normal' : 'सामान्य'}</span></div>
             </>
           )}
         </div>
+
+        {/* Desktop floating selection card */}
+        {(pickedCoords || pinError) && (
+          <div className="hidden sm:block absolute bottom-3 left-3 w-[370px] z-[1000] bg-white border-2 border-[#174B37] shadow-xl p-4 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0">
+                <MapPin className="h-4 w-4 text-[#B42318] flex-shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  {resolvingPin ? (
+                    <div className="text-xs font-semibold text-[#174B37] inline-flex items-center gap-1.5">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>{lang === 'en' ? 'Finding nearest block...' : 'नजदीकी ब्लॉक खोज रहे हैं...'}</span>
+                    </div>
+                  ) : pinError ? (
+                    <div className="text-xs font-semibold text-[#B42318]">{pinError}</div>
+                  ) : pickedBlock ? (
+                    <>
+                      <div className="text-sm font-extrabold text-[#14241D] truncate">
+                        {pickedBlock.block}
+                      </div>
+                      <div className="text-xs text-[#61746A] truncate">
+                        {pickedBlock.panchayat} · {pickedBlock.district}, {pickedBlock.state}
+                      </div>
+                      <div className="text-[11px] font-mono-num text-[#3B4F45] mt-0.5">
+                        {pickedCoords
+                          ? `${pickedCoords[0].toFixed(3)}°N, ${pickedCoords[1].toFixed(3)}°E`
+                          : ''}
+                        {pickedDistanceKm !== null && pickedDistanceKm > 0
+                          ? ` · ${pickedDistanceKm} km ${lang === 'en' ? 'from pin' : 'पिन से दूर'}`
+                          : ''}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPickedCoords(null);
+                  setPickedBlock(null);
+                  setPinError(null);
+                }}
+                className="mm-btn-outline p-1 cursor-pointer flex-shrink-0"
+                aria-label={lang === 'en' ? 'Clear selection' : 'चयन हटाएं'}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {pickedBlock && !resolvingPin && !pinError && (
+              <button
+                type="button"
+                onClick={() => handleConfirmLocation(pickedBlock)}
+                className="w-full mm-btn-primary py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>
+                  {isPickMode
+                    ? lang === 'en' ? 'Confirm Location' : 'यह स्थान चुनें'
+                    : lang === 'en' ? 'Select & View Forecast' : 'चुनें और पूर्वानुमान देखें'}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Mobile selection card docked cleanly below map (no overlap with menu trigger) */}
+      {(pickedCoords || pinError) && (
+        <div className="sm:hidden bg-white border-2 border-[#174B37] shadow-md p-4 space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <MapPin className="h-4 w-4 text-[#B42318] flex-shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                {resolvingPin ? (
+                  <div className="text-xs font-semibold text-[#174B37] inline-flex items-center gap-1.5">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>{lang === 'en' ? 'Finding nearest block...' : 'नजदीकी ब्लॉक खोज रहे हैं...'}</span>
+                  </div>
+                ) : pinError ? (
+                  <div className="text-xs font-semibold text-[#B42318]">{pinError}</div>
+                ) : pickedBlock ? (
+                  <>
+                    <div className="text-sm font-extrabold text-[#14241D] truncate">
+                      {pickedBlock.block}
+                    </div>
+                    <div className="text-xs text-[#61746A] truncate">
+                      {pickedBlock.panchayat} · {pickedBlock.district}, {pickedBlock.state}
+                    </div>
+                    <div className="text-[11px] font-mono-num text-[#3B4F45] mt-0.5">
+                      {pickedCoords
+                        ? `${pickedCoords[0].toFixed(3)}°N, ${pickedCoords[1].toFixed(3)}°E`
+                        : ''}
+                      {pickedDistanceKm !== null && pickedDistanceKm > 0
+                        ? ` · ${pickedDistanceKm} km ${lang === 'en' ? 'from pin' : 'पिन से दूर'}`
+                        : ''}
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPickedCoords(null);
+                setPickedBlock(null);
+                setPinError(null);
+              }}
+              className="mm-btn-outline p-1 cursor-pointer flex-shrink-0"
+              aria-label={lang === 'en' ? 'Clear selection' : 'चयन हटाएं'}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {pickedBlock && !resolvingPin && !pinError && (
+            <button
+              type="button"
+              onClick={() => handleConfirmLocation(pickedBlock)}
+              className="w-full mm-btn-primary py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>
+                {isPickMode
+                  ? lang === 'en' ? 'Confirm Location' : 'यह स्थान चुनें'
+                  : lang === 'en' ? 'Select & View Forecast' : 'चुनें और पूर्वानुमान देखें'}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

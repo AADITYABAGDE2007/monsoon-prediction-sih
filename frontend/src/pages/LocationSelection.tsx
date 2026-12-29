@@ -333,7 +333,7 @@ export default function LocationSelection() {
             <RotateCcw className="h-4 w-4" /> {lang === 'en' ? 'Reset' : 'रीसेट'}
           </button>
           <button
-            onClick={() => navigate('/map')}
+            onClick={() => navigate('/map?pick=1')}
             className="mm-btn-outline ml-auto px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
           >
             <MapIcon className="h-4 w-4 text-[#3478B9]" /> {lang === 'en' ? 'Pick on Map' : 'नक्शे पर चुनें'}
