@@ -80,8 +80,8 @@ export default function CropAdvisoryPage() {
               <button
                 key={c}
                 onClick={() => setSelectedCrop(c)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                  selectedCrop === c ? 'bg-[#174B37] text-white border-[#174B37]' : 'bg-[#F7F9F6] text-[#3B4F45] border-[#E1E8E2] hover:bg-[#EAF4ED]'
+                className={`px-4 py-2 text-xs font-bold cursor-pointer ${
+                  selectedCrop === c ? 'mm-btn-primary' : 'mm-btn-outline'
                 }`}
               >
                 {c}
@@ -98,8 +98,8 @@ export default function CropAdvisoryPage() {
               <button
                 key={s}
                 onClick={() => setSelectedStage(s)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                  selectedStage === s ? 'bg-[#3478B9] text-white border-[#3478B9]' : 'bg-[#F7F9F6] text-[#3B4F45] border-[#E1E8E2] hover:bg-[#EBF3FA]'
+                className={`px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
+                  selectedStage === s ? 'mm-btn-primary' : 'mm-btn-outline'
                 }`}
               >
                 {s}
@@ -126,8 +126,8 @@ export default function CropAdvisoryPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[#F7F9F6] border border-[#E1E8E2]">
             <button
               onClick={handleToggleSpeak}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-                isSpeaking ? 'bg-[#B42318] text-white' : 'mm-btn-primary'
+              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-bold cursor-pointer ${
+                isSpeaking ? 'mm-btn-danger' : 'mm-btn-primary'
               }`}
             >
               {isSpeaking ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -135,7 +135,7 @@ export default function CropAdvisoryPage() {
             </button>
             <button
               onClick={handleShare}
-              className="mm-btn-secondary inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+              className="mm-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-xs font-bold cursor-pointer"
             >
               <Share2 className="h-4 w-4" />
               <span>{lang === 'en' ? 'Share on WhatsApp' : 'व्हाट्सएप पर शेयर करें'}</span>

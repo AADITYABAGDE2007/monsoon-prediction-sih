@@ -31,7 +31,7 @@ export default function HistoricalAnalysis() {
         subtitle={`${location.block}, ${location.district}, ${location.state}`}
         icon={HistoryIcon}
         actions={
-          <button onClick={load} className="mm-btn-secondary px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+          <button onClick={load} className="mm-btn-secondary px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
             <RefreshCw className="h-3.5 w-3.5" /> {lang === 'en' ? 'Refresh' : 'रीफ्रेश'}
           </button>
         }

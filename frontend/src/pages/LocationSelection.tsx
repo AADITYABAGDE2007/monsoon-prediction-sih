@@ -171,18 +171,18 @@ export default function LocationSelection() {
         </div>
 
         <div className="flex flex-wrap gap-3">
-          <button onClick={handleApply} className="mm-btn-primary px-6 py-2.5 rounded-xl text-sm font-bold inline-flex items-center gap-2 cursor-pointer">
+          <button onClick={handleApply} className="mm-btn-primary px-6 py-2.5 text-sm font-bold inline-flex items-center gap-2 cursor-pointer">
             <Check className="h-4 w-4" /> {lang === 'en' ? 'Apply Location' : 'लागू करें'}
           </button>
           <button
             onClick={() => { setSelectedState('Madhya Pradesh'); setSelectedDistrict('Betul'); setSelectedBlock('Betul'); }}
-            className="mm-btn-secondary px-5 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+            className="mm-btn-secondary px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" /> Reset
           </button>
           <button
             onClick={() => navigate('/map')}
-            className="ml-auto px-5 py-2.5 rounded-xl bg-white border border-[#C8D4CA] text-[#14241D] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#F7F9F6] cursor-pointer"
+            className="mm-btn-outline ml-auto px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
           >
             <MapIcon className="h-4 w-4 text-[#3478B9]" /> Pick on Map
           </button>

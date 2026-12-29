@@ -139,14 +139,14 @@ export default function Register() {
     <div className="min-h-screen mm-hero-surface flex flex-col justify-center items-center py-12 px-4 relative">
       <div className="absolute top-5 left-5 right-5 max-w-6xl mx-auto flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
-          <div className="bg-[#174B37] p-2 rounded-xl">
+          <div className="bg-[#174B37] p-2">
             <CloudRain className="h-4 w-4 text-white" />
           </div>
           <span className="text-base font-extrabold text-[#14241D]">Monsoon Mitra</span>
         </Link>
         <button
           onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#E1E8E2] text-[#14241D] cursor-pointer"
+          className="mm-btn-outline flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
         >
           <Globe className="h-3.5 w-3.5 text-[#3478B9]" />
           <span>{lang === 'en' ? 'हिंदी' : 'English'}</span>
@@ -246,7 +246,7 @@ export default function Register() {
 
             <button
               type="submit"
-              className="w-full mm-btn-primary py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full mm-btn-primary py-3 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>Next: Select Location</span>
               <ArrowRight className="h-4 w-4" />
@@ -286,14 +286,14 @@ export default function Register() {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="w-1/3 py-2.5 rounded-xl mm-btn-secondary text-xs font-bold cursor-pointer"
+                className="w-1/3 py-2.5 mm-btn-secondary text-xs font-bold cursor-pointer"
               >
                 Back
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-1 py-2.5 rounded-xl mm-btn-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="flex-1 py-2.5 mm-btn-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>{loading ? 'Creating...' : 'Create Account'}</span>

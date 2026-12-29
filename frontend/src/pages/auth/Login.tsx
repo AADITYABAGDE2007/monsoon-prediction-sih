@@ -97,14 +97,14 @@ export default function Login() {
     <div className="min-h-screen mm-hero-surface flex flex-col justify-center items-center py-12 px-4 relative">
       <div className="absolute top-5 left-5 right-5 max-w-6xl mx-auto flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
-          <div className="bg-[#174B37] p-2 rounded-xl">
+          <div className="bg-[#174B37] p-2">
             <CloudRain className="h-4 w-4 text-white" />
           </div>
           <span className="text-base font-extrabold text-[#14241D]">Monsoon Mitra</span>
         </Link>
         <button
           onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#E1E8E2] text-[#14241D] cursor-pointer"
+          className="mm-btn-outline flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
         >
           <Globe className="h-3.5 w-3.5 text-[#3478B9]" />
           <span>{lang === 'en' ? 'हिंदी' : 'English'}</span>
@@ -127,12 +127,12 @@ export default function Login() {
         </div>
 
         {/* Auth mode toggle */}
-        <div className="grid grid-cols-2 bg-[#F0F4F1] p-1 rounded-xl border border-[#E1E8E2] text-xs font-bold">
+        <div className="grid grid-cols-2 bg-[#F0F4F1] p-1 border border-[#E1E8E2] text-xs font-bold gap-1">
           <button
             type="button"
             onClick={() => { setMode('password'); setError(null); }}
-            className={`py-2 rounded-lg transition cursor-pointer ${
-              mode === 'password' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
+            className={`py-2 cursor-pointer ${
+              mode === 'password' ? 'mm-btn-primary' : 'mm-btn-outline'
             }`}
           >
             {lang === 'en' ? 'Password' : 'पासवर्ड'}
@@ -140,8 +140,8 @@ export default function Login() {
           <button
             type="button"
             onClick={() => { setMode('otp'); setError(null); }}
-            className={`py-2 rounded-lg transition cursor-pointer ${
-              mode === 'otp' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
+            className={`py-2 cursor-pointer ${
+              mode === 'otp' ? 'mm-btn-primary' : 'mm-btn-outline'
             }`}
           >
             {lang === 'en' ? 'OTP Login' : 'OTP लॉगिन'}
@@ -200,7 +200,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mm-btn-primary py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full mm-btn-primary py-3 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <span>{loading ? 'Signing in...' : lang === 'en' ? 'Sign In' : 'लॉगिन करें'}</span>
               <ArrowRight className="h-4 w-4" />
@@ -229,7 +229,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mm-btn-primary py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full mm-btn-primary py-3 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <span>{loading ? (lang === 'en' ? 'Sending...' : 'भेजा जा रहा है...') : lang === 'en' ? 'Get OTP' : 'OTP प्राप्त करें'}</span>
               <ArrowRight className="h-4 w-4" />
@@ -262,7 +262,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mm-btn-primary py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full mm-btn-primary py-3 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <span>{loading ? 'Verifying...' : 'Verify & Sign In'}</span>
               <ArrowRight className="h-4 w-4" />

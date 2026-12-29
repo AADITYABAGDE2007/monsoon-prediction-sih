@@ -45,13 +45,13 @@ export default function ForecastPage() {
         subtitle={location.block}
         icon={CalendarDays}
         actions={
-          <div className="flex items-center bg-white p-1 rounded-xl border border-[#E1E8E2]">
+          <div className="flex items-center bg-white p-1 border border-[#E1E8E2] gap-1">
             {[7, 14, 16].map((d) => (
               <button
                 key={d}
                 onClick={() => setHorizon(d)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  horizon === d ? 'bg-[#174B37] text-white' : 'text-[#61746A] hover:text-[#14241D]'
+                className={`px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
+                  horizon === d ? 'mm-btn-primary' : 'mm-btn-outline'
                 }`}
               >
                 {d}d

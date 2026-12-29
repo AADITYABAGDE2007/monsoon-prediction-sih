@@ -118,10 +118,10 @@ export default function AlertsCenter() {
                   <button
                     onClick={() => handleAck(alt.id)}
                     disabled={isAck}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border ${
+                    className={`px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 ${
                       isAck
-                        ? 'bg-[#EAF4ED] text-[#174B37] border-[#C8DECE]'
-                        : 'bg-white text-[#14241D] border-[#C8D4CA] hover:bg-[#F7F9F6] cursor-pointer'
+                        ? 'bg-[#EAF4ED] text-[#174B37] border border-[#C8DECE]'
+                        : 'mm-btn-outline cursor-pointer'
                     }`}
                   >
                     <Check className="h-3.5 w-3.5" />
@@ -129,7 +129,7 @@ export default function AlertsCenter() {
                   </button>
                   <button
                     onClick={() => handleShare(alt)}
-                    className="mm-btn-primary px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="mm-btn-primary px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     <span>{lang === 'en' ? 'Share on WhatsApp' : 'व्हाट्सएप पर शेयर करें'}</span>
@@ -161,11 +161,11 @@ export default function AlertsCenter() {
             value={subPhone}
             onChange={(e) => setSubPhone(e.target.value)}
             placeholder="9876543210"
-            className="px-3.5 py-2 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-xs font-mono-num"
+            className="px-3.5 py-2 bg-[#F7F9F6] border border-[#C8D4CA] text-xs font-mono-num focus:outline-none focus:ring-2 focus:ring-[#174B37]"
           />
           <button
             disabled={subLoading}
-            className="mm-btn-primary px-5 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50"
+            className="mm-btn-primary px-5 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
           >
             {subLoading
               ? lang === 'en' ? 'Saving...' : 'सेव हो रहा है...'

@@ -72,7 +72,7 @@ export default function LandingPage() {
       <header className="mm-glass border-b border-[#E1E8E2] sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="bg-[#174B37] p-2 rounded-xl">
+            <div className="bg-[#174B37] p-2">
               <CloudRain className="h-5 w-5 text-white" />
             </div>
             <span className="text-lg font-extrabold tracking-tight text-[#14241D]">
@@ -83,7 +83,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-2 sm:gap-3">
             <button
               onClick={toggleLanguage}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-[#E1E8E2] text-[#14241D] hover:bg-[#EAF4ED] cursor-pointer"
+              className="mm-btn-outline flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
             >
               <Globe className="h-3.5 w-3.5 text-[#3478B9]" />
               <span>{lang === 'en' ? 'हिंदी' : 'English'}</span>
@@ -92,7 +92,7 @@ export default function LandingPage() {
             {user ? (
               <Link
                 to="/dashboard"
-                className="mm-btn-primary px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5"
+                className="mm-btn-primary px-5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
               >
                 <span>{lang === 'en' ? 'Open Dashboard' : 'डैशबोर्ड खोलें'}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -101,14 +101,14 @@ export default function LandingPage() {
               <>
                 <Link
                   to="/login"
-                  className="text-xs font-bold text-[#174B37] hover:bg-[#EAF4ED] px-3 py-1.5 rounded-full inline-flex items-center gap-1"
+                  className="mm-btn-outline px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   <span>{lang === 'en' ? 'Sign In' : 'लॉगिन'}</span>
                 </Link>
                 <Link
                   to="/register"
-                  className="mm-btn-primary px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5"
+                  className="mm-btn-primary px-5 py-2 text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <span>{lang === 'en' ? 'Get Started' : 'शुरू करें'}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -148,7 +148,7 @@ export default function LandingPage() {
               <div className="flex flex-col sm:flex-row gap-3 pt-1">
                 <Link
                   to={user ? '/dashboard' : '/register'}
-                  className="mm-btn-primary px-7 py-3.5 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm"
+                  className="mm-btn-primary px-7 py-3.5 font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm"
                 >
                   <span>{lang === 'en' ? 'Check My Block' : 'मेरा ब्लॉक देखें'}</span>
                   <ArrowRight className="h-4 w-4" />
@@ -156,7 +156,7 @@ export default function LandingPage() {
                 {!user && (
                   <Link
                     to="/login"
-                    className="mm-btn-secondary px-7 py-3.5 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2"
+                    className="mm-btn-secondary px-7 py-3.5 font-bold text-sm inline-flex items-center justify-center gap-2"
                   >
                     <LogIn className="h-4 w-4" />
                     <span>{lang === 'en' ? 'Sign In' : 'लॉगिन करें'}</span>
@@ -309,7 +309,7 @@ export default function LandingPage() {
             </div>
             <Link
               to={user ? '/alerts' : '/register'}
-              className="mm-btn-primary px-6 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5"
+              className="mm-btn-primary px-6 py-2.5 text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5"
             >
               <span>{lang === 'en' ? 'Set Up Alerts' : 'चेतावनी चालू करें'}</span>
               <ArrowRight className="h-3.5 w-3.5" />

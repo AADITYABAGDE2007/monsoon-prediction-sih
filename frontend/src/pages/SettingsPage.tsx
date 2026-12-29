@@ -49,19 +49,19 @@ export default function SettingsPage() {
               {lang === 'en' ? 'Choose English or Hindi' : 'अंग्रेजी या हिंदी चुनें'}
             </p>
           </div>
-          <div className="flex bg-[#F0F4F1] border border-[#E1E8E2] p-1 rounded-xl">
+          <div className="flex bg-[#F0F4F1] border border-[#E1E8E2] p-1 gap-1">
             <button
               onClick={() => setLang('en')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                lang === 'en' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
+              className={`px-4 py-1.5 text-xs font-bold cursor-pointer ${
+                lang === 'en' ? 'mm-btn-primary' : 'mm-btn-outline'
               }`}
             >
               English
             </button>
             <button
               onClick={() => setLang('hi')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                lang === 'hi' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
+              className={`px-4 py-1.5 text-xs font-bold cursor-pointer ${
+                lang === 'hi' ? 'mm-btn-primary' : 'mm-btn-outline'
               }`}
             >
               हिंदी
@@ -84,7 +84,7 @@ export default function SettingsPage() {
           </div>
           <Link
             to="/location"
-            className="mm-btn-secondary px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1"
+            className="mm-btn-secondary px-4 py-2 text-xs font-bold inline-flex items-center gap-1"
           >
             <span>{lang === 'en' ? 'Change' : 'बदलें'}</span>
             <ChevronRight className="h-3.5 w-3.5" />

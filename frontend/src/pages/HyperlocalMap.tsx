@@ -136,7 +136,7 @@ export default function HyperlocalMap() {
           <option value="LOW">{lang === 'en' ? `Low (${counts.LOW})` : `कम (${counts.LOW})`}</option>
         </select>
 
-        <div className="flex bg-[#F0F4F1] p-1 rounded-xl border border-[#E1E8E2] text-xs font-bold">
+        <div className="flex bg-[#F0F4F1] p-1 border border-[#E1E8E2] text-xs font-bold gap-1">
           {([
             ['risk', lang === 'en' ? 'Risk' : 'जोखिम'],
             ['onset', lang === 'en' ? 'Onset' : 'आगमन'],
@@ -145,8 +145,8 @@ export default function HyperlocalMap() {
             <button
               key={id}
               onClick={() => setActiveLayer(id)}
-              className={`px-3 py-1 rounded-lg cursor-pointer ${
-                activeLayer === id ? 'bg-[#174B37] text-white' : 'text-[#61746A]'
+              className={`px-3 py-1 cursor-pointer ${
+                activeLayer === id ? 'mm-btn-primary' : 'mm-btn-outline'
               }`}
             >
               {label}
@@ -208,7 +208,7 @@ export default function HyperlocalMap() {
                     </div>
                     <button
                       onClick={() => handleOpenBlock(f)}
-                      className="w-full py-2 mm-btn-primary text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1 cursor-pointer"
+                      className="w-full py-2 mm-btn-primary text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <span>{lang === 'en' ? 'Open Forecast' : 'पूर्वानुमान देखें'}</span>
                       <ArrowRight className="h-3 w-3" />

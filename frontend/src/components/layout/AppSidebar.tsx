@@ -32,7 +32,7 @@ export default function AppSidebar() {
 
   return (
     <aside className="w-60 bg-white border-r border-[#E1E8E2] flex-shrink-0 hidden md:flex flex-col sticky top-16 h-[calc(100vh-4rem)]">
-      <nav className="p-3.5 space-y-1 overflow-y-auto">
+      <nav className="p-3 space-y-1 overflow-y-auto">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -40,9 +40,9 @@ export default function AppSidebar() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all border ${
+                `flex items-center gap-3 px-3.5 py-2.5 text-[13px] font-medium border transition-colors ${
                   isActive
-                    ? 'bg-[#EAF4ED] text-[#174B37] border-[#C8DECE] font-semibold'
+                    ? 'bg-[#EAF4ED] text-[#174B37] border-[#174B37] font-semibold'
                     : 'text-[#3B4F45] border-transparent hover:bg-[#F7F9F6] hover:text-[#14241D]'
                 }`
               }

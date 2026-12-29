@@ -116,7 +116,7 @@ export function ErrorState({
       {onRetry && (
         <button
           onClick={onRetry}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl mm-btn-primary text-xs font-bold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-5 py-2.5 mm-btn-primary text-xs font-bold cursor-pointer"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           <span>Retry</span>

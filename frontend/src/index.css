@@ -1,9 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  /* Requested Monsoon Mitra Brand Palette */
+  /* Monsoon Mitra Brand Palette */
   --mm-primary: #174b37;       /* Deep Forest Green */
-  --mm-primary-hover: #123c2c;
+  --mm-primary-hover: #27659e; /* Rain Blue Wipe Accent */
+  --mm-primary-dark: #103526;
   --mm-mint: #eaf4ed;          /* Natural Mint */
   --mm-accent: #3478b9;        /* Rain Blue */
   --mm-warning: #e5a33d;       /* Warm Amber */
@@ -38,6 +39,11 @@
     font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
     letter-spacing: -0.02em;
   }
+
+  /* Every button has sharp corners */
+  button {
+    border-radius: 0 !important;
+  }
 }
 
 .mm-card {
@@ -57,7 +63,7 @@
 }
 
 .mm-glass {
-  background-color: rgba(255, 255, 255, 0.92);
+  background-color: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
@@ -72,23 +78,163 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* =========================================================
+   Sharp Buttons with Bottom-to-Top Horizontal Fill Wipe
+   ========================================================= */
+.mm-btn-primary,
+.mm-btn-secondary,
+.mm-btn-outline,
+.mm-btn-danger,
+.mm-btn-footer,
+.mm-btn-wipe {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 0 !important;
+  isolation: isolate;
+  transition:
+    color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mm-btn-primary::before,
+.mm-btn-secondary::before,
+.mm-btn-outline::before,
+.mm-btn-danger::before,
+.mm-btn-footer::before,
+.mm-btn-wipe::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.mm-btn-primary:not(:disabled):hover::before,
+.mm-btn-primary:not(:disabled):focus-visible::before,
+.mm-btn-secondary:not(:disabled):hover::before,
+.mm-btn-secondary:not(:disabled):focus-visible::before,
+.mm-btn-outline:not(:disabled):hover::before,
+.mm-btn-outline:not(:disabled):focus-visible::before,
+.mm-btn-danger:not(:disabled):hover::before,
+.mm-btn-danger:not(:disabled):focus-visible::before,
+.mm-btn-footer:not(:disabled):hover::before,
+.mm-btn-footer:not(:disabled):focus-visible::before,
+.mm-btn-wipe:not(:disabled):hover::before,
+.mm-btn-wipe:not(:disabled):focus-visible::before {
+  clip-path: inset(0 0 0 0);
+}
+
+/* Primary: Forest Green base -> Rain Blue line rises from bottom */
 .mm-btn-primary {
   background-color: var(--mm-primary);
   color: #ffffff;
-  transition: background-color 150ms ease, box-shadow 150ms ease;
+  border: 1.5px solid var(--mm-primary);
 }
-.mm-btn-primary:hover {
-  background-color: var(--mm-primary-hover);
+.mm-btn-primary::before {
+  background: linear-gradient(to bottom, #63a4e3 0px, #63a4e3 2px, var(--mm-primary-hover) 2px, var(--mm-primary-hover) 100%);
+}
+.mm-btn-primary:not(:disabled):hover,
+.mm-btn-primary:not(:disabled):focus-visible {
+  color: #ffffff;
+  border-color: var(--mm-primary-hover);
 }
 
+/* Secondary: Mint base -> Forest Green line rises from bottom */
 .mm-btn-secondary {
   background-color: var(--mm-mint);
   color: var(--mm-primary);
-  border: 1px solid #cce0d1;
-  transition: background-color 150ms ease;
+  border: 1.5px solid var(--mm-primary);
 }
-.mm-btn-secondary:hover {
-  background-color: #dceddf;
+.mm-btn-secondary::before {
+  background: linear-gradient(to bottom, #45a377 0px, #45a377 2px, var(--mm-primary) 2px, var(--mm-primary) 100%);
+}
+.mm-btn-secondary:not(:disabled):hover,
+.mm-btn-secondary:not(:disabled):focus-visible {
+  color: #ffffff;
+  border-color: var(--mm-primary);
+}
+
+/* Outline: White base -> Forest Green line rises from bottom */
+.mm-btn-outline {
+  background-color: #ffffff;
+  color: var(--mm-ink);
+  border: 1.5px solid #c8d4ca;
+}
+.mm-btn-outline::before {
+  background: linear-gradient(to bottom, #45a377 0px, #45a377 2px, var(--mm-primary) 2px, var(--mm-primary) 100%);
+}
+.mm-btn-outline:not(:disabled):hover,
+.mm-btn-outline:not(:disabled):focus-visible {
+  color: #ffffff;
+  border-color: var(--mm-primary);
+}
+
+/* Danger: White base -> Red line rises from bottom */
+.mm-btn-danger {
+  background-color: #ffffff;
+  color: var(--mm-danger);
+  border: 1.5px solid #e7b5b0;
+}
+.mm-btn-danger::before {
+  background: linear-gradient(to bottom, #e05246 0px, #e05246 2px, var(--mm-danger) 2px, var(--mm-danger) 100%);
+}
+.mm-btn-danger:not(:disabled):hover,
+.mm-btn-danger:not(:disabled):focus-visible {
+  color: #ffffff;
+  border-color: var(--mm-danger);
+}
+
+/* Wipe (generic light/neutral surface button -> Forest Green rises from bottom) */
+.mm-btn-wipe {
+  background-color: #f7f9f6;
+  color: var(--mm-ink-secondary);
+  border: 1px solid #d4dfd6;
+}
+.mm-btn-wipe::before {
+  background: linear-gradient(to bottom, #45a377 0px, #45a377 2px, var(--mm-primary) 2px, var(--mm-primary) 100%);
+}
+.mm-btn-wipe:not(:disabled):hover,
+.mm-btn-wipe:not(:disabled):focus-visible {
+  color: #ffffff;
+  border-color: var(--mm-primary);
+}
+
+/* Footer button (on dark green background): White outline -> Mint/White rises from bottom */
+.mm-btn-footer {
+  background-color: transparent;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+}
+.mm-btn-footer::before {
+  background: linear-gradient(to bottom, #9ee0be 0px, #9ee0be 2px, var(--mm-mint) 2px, var(--mm-mint) 100%);
+}
+.mm-btn-footer:not(:disabled):hover,
+.mm-btn-footer:not(:disabled):focus-visible {
+  color: var(--mm-primary);
+  border-color: var(--mm-mint);
+}
+
+/* Keep SVG icons aligned with hovered text color */
+.mm-btn-primary svg,
+.mm-btn-secondary svg,
+.mm-btn-outline svg,
+.mm-btn-danger svg,
+.mm-btn-footer svg,
+.mm-btn-wipe svg {
+  transition: color 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mm-btn-outline:not(:disabled):hover svg,
+.mm-btn-secondary:not(:disabled):hover svg,
+.mm-btn-wipe:not(:disabled):hover svg,
+.mm-btn-danger:not(:disabled):hover svg,
+.mm-btn-primary:not(:disabled):hover svg {
+  color: #ffffff;
+}
+.mm-btn-footer:not(:disabled):hover svg {
+  color: var(--mm-primary);
 }
 
 ::-webkit-scrollbar {
@@ -100,14 +246,13 @@
 }
 ::-webkit-scrollbar-thumb {
   background: #c2d0c5;
-  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #9eb3a3;
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 14px !important;
+  border-radius: 0 !important;
   box-shadow: 0 10px 28px -12px rgba(20, 36, 29, 0.2) !important;
   border: 1px solid var(--mm-border) !important;
 }

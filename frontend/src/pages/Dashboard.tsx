@@ -128,14 +128,14 @@ export default function Dashboard() {
           <>
             <button
               onClick={loadData}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-[#C8D4CA] text-[#14241D] hover:bg-[#EAF4ED] cursor-pointer"
+              className="mm-btn-outline inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>{lang === 'en' ? 'Refresh' : 'रीफ्रेश'}</span>
             </button>
             <Link
               to="/location"
-              className="inline-flex items-center gap-1 px-4 py-2 rounded-xl text-xs font-bold mm-btn-primary"
+              className="inline-flex items-center gap-1 px-4 py-2 text-xs font-bold mm-btn-primary"
             >
               <span>{lang === 'en' ? 'Change Location' : 'स्थान बदलें'}</span>
               <ChevronRight className="h-3.5 w-3.5" />
@@ -158,7 +158,7 @@ export default function Dashboard() {
         </div>
         <Link
           to="/advisory"
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl mm-btn-primary text-xs font-bold whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-5 py-2.5 mm-btn-primary text-xs font-bold whitespace-nowrap"
         >
           <span>{lang === 'en' ? 'Crop Advisory' : 'फसल सलाह'}</span>
           <ArrowRight className="h-3.5 w-3.5" />
@@ -361,7 +361,7 @@ export default function Dashboard() {
               {lang === 'en' ? data.crop_preview.advisory_en : data.crop_preview.advisory_hi}
             </p>
           </div>
-          <Link to="/advisory" className="mm-btn-secondary w-full py-2.5 rounded-xl text-xs font-bold text-center inline-flex items-center justify-center gap-1.5">
+          <Link to="/advisory" className="mm-btn-secondary w-full py-2.5 text-xs font-bold text-center inline-flex items-center justify-center gap-1.5">
             <span>{lang === 'en' ? 'Open Crop Advisory' : 'पूरी कृषि सलाह देखें'}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
@@ -398,7 +398,7 @@ export default function Dashboard() {
               )}
             </div>
           </div>
-          <Link to="/alerts" className="mm-btn-secondary w-full py-2.5 rounded-xl text-xs font-bold text-center inline-flex items-center justify-center gap-1.5">
+          <Link to="/alerts" className="mm-btn-secondary w-full py-2.5 text-xs font-bold text-center inline-flex items-center justify-center gap-1.5">
             <span>{lang === 'en' ? 'View All Alerts' : 'सभी चेतावनियाँ देखें'}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
