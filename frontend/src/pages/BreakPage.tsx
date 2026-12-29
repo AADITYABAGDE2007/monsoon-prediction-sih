@@ -20,10 +20,10 @@ export default function BreakPage() {
         setLoading(false);
       })
       .catch(() => {
-        setError('Unable to load monsoon break / dry-spell analysis.');
+        setError(lang === 'en' ? 'Unable to load dry-spell forecast.' : 'सूखा दौर की जानकारी लोड नहीं हो सकी।');
         setLoading(false);
       });
-  }, [location.id]);
+  }, [location.id, lang]);
 
   useEffect(() => {
     load();
@@ -32,9 +32,9 @@ export default function BreakPage() {
   return (
     <div className="max-w-6xl mx-auto p-5 sm:p-6 md:p-8 space-y-6">
       <PageHeader
-        eyebrow={lang === 'en' ? 'Dry-Spell & Break Monitoring' : 'मानसून ब्रेक / सूखा दौर विश्लेषण'}
-        title={lang === 'en' ? 'Monsoon Break & Dry-Spell Risk' : 'संभावित सूखा दौर एवं वर्षा कमी'}
-        subtitle={`${location.block} Block (${location.district}, ${location.state})`}
+        eyebrow={`${location.district}, ${location.state}`}
+        title={lang === 'en' ? 'Dry-Spell Outlook' : 'सूखा दौर एवं वर्षा कमी'}
+        subtitle={location.block}
         icon={SunMedium}
       />
 
@@ -46,57 +46,72 @@ export default function BreakPage() {
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
-              label={lang === 'en' ? 'Break Prob (7d)' : 'ब्रेक संभावना (7 दिन)'}
-              value={data.summary.break_7d_probability_pct != null ? `${data.summary.break_7d_probability_pct}%` : 'N/A'}
-              sub={`Threshold: ${data.thresholds.break_7d_pct}%`}
+              label={lang === 'en' ? 'Dry-Spell Risk (7d)' : 'सूखा जोखिम (7 दिन)'}
+              value={data.summary.break_7d_probability_pct != null ? `${data.summary.break_7d_probability_pct}%` : '--'}
+              sub={
+                (data.summary.break_7d_probability_pct || 0) >= 5
+                  ? lang === 'en' ? 'Watch moisture' : 'नमी का ध्यान रखें'
+                  : lang === 'en' ? 'Low risk' : 'कम जोखिम'
+              }
               subTone={(data.summary.break_7d_probability_pct || 0) >= 5 ? 'amber' : 'forest'}
               icon={SunMedium}
               iconColor="text-[#E5A33D]"
             />
             <StatCard
-              label={lang === 'en' ? 'Break Prob (14d)' : 'ब्रेक संभावना (14 दिन)'}
-              value={data.summary.break_14d_probability_pct != null ? `${data.summary.break_14d_probability_pct}%` : 'N/A'}
-              sub={`Threshold: ${data.thresholds.break_14d_pct}%`}
+              label={lang === 'en' ? 'Dry-Spell Risk (14d)' : 'सूखा जोखिम (14 दिन)'}
+              value={data.summary.break_14d_probability_pct != null ? `${data.summary.break_14d_probability_pct}%` : '--'}
+              sub={
+                (data.summary.break_14d_probability_pct || 0) >= 12
+                  ? lang === 'en' ? 'Plan irrigation' : 'सिंचाई की तैयारी करें'
+                  : lang === 'en' ? 'Low risk' : 'कम जोखिम'
+              }
               subTone={(data.summary.break_14d_probability_pct || 0) >= 12 ? 'amber' : 'forest'}
               icon={SunMedium}
               iconColor="text-[#E5A33D]"
             />
             <StatCard
-              label={lang === 'en' ? 'Expected Dry Run (14d)' : 'संभावित सूखे दिन (14 दिन)'}
+              label={lang === 'en' ? 'Dry Days Ahead (14d)' : 'आने वाले सूखे दिन (14 दिन)'}
               value={`${data.summary.expected_dry_spell_days_next_14d} d`}
-              sub={`Current dry streak: ${data.summary.current_consecutive_dry_days} d`}
+              sub={
+                lang === 'en'
+                  ? `Dry streak so far: ${data.summary.current_consecutive_dry_days} d`
+                  : `अब तक सूखा क्रम: ${data.summary.current_consecutive_dry_days} दिन`
+              }
               subTone="neutral"
               icon={Calendar}
             />
             <StatCard
-              label={lang === 'en' ? '7d Rainfall Deficit' : '7-दिन वर्षा कमी'}
+              label={lang === 'en' ? 'Rainfall Shortfall (7d)' : 'वर्षा कमी (7 दिन)'}
               value={`${data.summary.expected_deficit_7d_mm} mm`}
-              sub={`14d deficit: ${data.summary.expected_deficit_14d_mm} mm`}
+              sub={
+                lang === 'en'
+                  ? `14-day shortfall: ${data.summary.expected_deficit_14d_mm} mm`
+                  : `14-दिन की कमी: ${data.summary.expected_deficit_14d_mm} मिमी`
+              }
               subTone={data.summary.expected_deficit_7d_mm > 15 ? 'amber' : 'neutral'}
               icon={Droplets}
               iconColor="text-[#3478B9]"
             />
           </div>
 
-          {/* 14-day Wet/Dry Visual Strip */}
           {data.daily_dry_flags?.length > 0 && (
             <div className="mm-card rounded-2xl p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-extrabold text-[#14241D]">
-                    14-Day Wet vs. Dry Spell Strip
+                    {lang === 'en' ? 'Next 14 Days: Dry vs Rainy Days' : 'अगले 14 दिन: सूखे और बारिश के दिन'}
                   </h3>
                   <p className="text-xs text-[#61746A]">
-                    Dry day defined as &lt; 2.5 mm forecasted precipitation
+                    {lang === 'en' ? 'Values show daily expected rain (mm)' : 'संख्या प्रतिदिन अनुमानित बारिश (मिमी) दिखाती है'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <StatusBadge tone="amber">Dry (&lt;2.5 mm)</StatusBadge>
-                  <StatusBadge tone="rain">Wet (≥2.5 mm)</StatusBadge>
+                  <StatusBadge tone="amber">{lang === 'en' ? 'Dry (<2.5 mm)' : 'सूखा (<2.5 मिमी)'}</StatusBadge>
+                  <StatusBadge tone="rain">{lang === 'en' ? 'Rainy (≥2.5 mm)' : 'बारिश (≥2.5 मिमी)'}</StatusBadge>
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 sm:grid-cols-14 gap-2">
+              <div className="grid grid-cols-7 lg:grid-cols-14 gap-2">
                 {data.daily_dry_flags.map((d: any) => (
                   <div
                     key={d.date}
@@ -114,24 +129,24 @@ export default function BreakPage() {
             </div>
           )}
 
-          {/* Uncertainty Note */}
           <div className="p-4 rounded-2xl bg-[#FDF4E3] border border-[#F0D4A0] text-xs text-[#70480B] flex items-start gap-2.5">
             <Info className="h-4 w-4 text-[#E5A33D] flex-shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <strong>Uncertainty &amp; Reference:</strong> {data.uncertainty?.note} Rainfall deficit is compared against
-              seasonal reference ({data.summary.seasonal_7d_reference_mm} mm / 7d, {data.summary.seasonal_14d_reference_mm} mm / 14d).
-              <div className="font-mono-num text-[11px]">
-                2024 Hold-out Brier Score — Break 7d: {data.uncertainty?.brier_2024?.break_7d}, Break 14d: {data.uncertainty?.brier_2024?.break_14d}
-              </div>
-            </div>
+            <span>
+              {lang === 'en'
+                ? 'During dry spells, apply mulch to keep soil moist and water crops in the evening to reduce loss.'
+                : 'सूखे दौर में मिट्टी की नमी बचाने के लिए मल्चिंग करें और शाम को सिंचाई करें।'}
+            </span>
           </div>
 
-          {/* Historical Breaks Chart */}
           {data.historical_breaks?.length > 0 && (
             <div className="mm-card rounded-2xl p-6 space-y-4">
               <div>
-                <h3 className="text-sm font-extrabold text-[#14241D]">Historical Break Spells per Season (2016–2025)</h3>
-                <p className="text-xs text-[#61746A]">Runs of ≥ 5 consecutive dry days during June–September</p>
+                <h3 className="text-sm font-extrabold text-[#14241D]">
+                  {lang === 'en' ? 'Dry Spells in Past Monsoon Seasons' : 'पिछले वर्षों में सूखे दौर'}
+                </h3>
+                <p className="text-xs text-[#61746A]">
+                  {lang === 'en' ? 'Periods of 5 or more dry days in a row (June–September)' : 'लगातार 5 या अधिक सूखे दिनों की संख्या (जून–सितंबर)'}
+                </p>
               </div>
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -140,7 +155,7 @@ export default function BreakPage() {
                     <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#61746A' }} tickLine={false} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#61746A' }} axisLine={false} tickLine={false} />
                     <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #E1E8E2', fontSize: '12px' }} />
-                    <Bar dataKey="breaks" fill="#E5A33D" radius={[6, 6, 0, 0]} name="Dry Spells (≥5d)" />
+                    <Bar dataKey="breaks" fill="#E5A33D" radius={[6, 6, 0, 0]} name={lang === 'en' ? 'Dry Spells' : 'सूखे दौर'} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

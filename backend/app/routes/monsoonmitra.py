@@ -134,9 +134,9 @@ def _compute_metrics(weather_data: Dict[str, Any], inference: Dict[str, Any]) ->
     expected_dry_days = _longest_dry_run(future[:14]) if future else 0
 
     calibration_note = (
-        "Isotonic-calibrated XGBoost probabilities. Global teleconnection indices (ONI, DMI, RMM) currently use static reference baselines."
+        "Based on local rainfall and atmospheric forecasts."
         if live_ok
-        else "Live weather feed unreachable — model outputs cannot be treated as real forecasts."
+        else "Live weather feed is temporarily unavailable."
     )
 
     return {
@@ -272,14 +272,14 @@ def _build_dynamic_alerts(
             "id": f"ALT-ONSET-{loc_key}",
             "category": "onset",
             "severity": "LOW",
-            "type": "Onset Signal Above Threshold",
-            "type_hi": "मानसून आगमन संकेत सक्रिय",
+            "type": "Monsoon Arrival Likely Soon",
+            "type_hi": "मानसून आगमन की संभावना",
             "location": f"{loc['panchayat']} Panchayat",
             "time": synced_at,
-            "message_en": f"Calibrated Onset-7D probability is {onset_prob}% (threshold 21%).",
-            "message_hi": f"7-दिवसीय आगमन संभावना {onset_prob}% (थ्रेशोल्ड 21%) है।",
-            "description_en": f"Onset-7D model crossed its 21% operational threshold ({onset_prob}%).",
-            "description_hi": f"आगमन मॉडल 21% थ्रेशोल्ड से ऊपर ({onset_prob}%) है।",
+            "message_en": f"Monsoon arrival chance over the next 7 days is {onset_prob}%.",
+            "message_hi": f"अगले 7 दिनों में मानसून आगमन की संभावना {onset_prob}% है।",
+            "description_en": f"Conditions look favorable for monsoon arrival in {loc['block']} ({onset_prob}% chance over 7 days).",
+            "description_hi": f"{loc['block']} में अगले 7 दिनों में मानसून आने के अच्छे संकेत हैं ({onset_prob}% संभावना)।",
             "recommended_en": "Prepare field bunds, drainage, and seed treatment for sowing.",
             "recommended_hi": "बुवाई के लिए मेड़बंदी, जल निकासी और बीज उपचार तैयार रखें।",
             "status": "Active",
@@ -552,7 +552,7 @@ async def get_onset_outlook(location_id: Optional[str] = Query(None)):
                 "forecast_rain_mm": m["rain_4d_fc"],
                 "source_type": "forecast_proxy",
                 "threshold_pct": None,
-                "note": "Derived from live 4-day precipitation forecast (no dedicated trained onset_4d model exists in this checkpoint).",
+                "note": "Short-term rainfall outlook for the next 4 days.",
             },
             {
                 "id": "onset_7d",
@@ -564,7 +564,7 @@ async def get_onset_outlook(location_id: Optional[str] = Query(None)):
                 "source_type": "calibrated_ml",
                 "threshold_pct": 21,
                 "alert_triggered": m["onset_prob"] >= 21,
-                "note": "Frozen XGBoost Onset-7D with 2022 isotonic calibration (2024 ROC-AUC: 0.915, Brier: 0.0343).",
+                "note": "7-day monsoon arrival outlook based on current weather patterns.",
             },
             {
                 "id": "onset_14d",
@@ -576,7 +576,7 @@ async def get_onset_outlook(location_id: Optional[str] = Query(None)):
                 "source_type": "calibrated_ml",
                 "threshold_pct": 25,
                 "alert_triggered": m["onset_14_prob"] >= 25,
-                "note": "Frozen XGBoost Onset-14D with 2022 isotonic calibration (2024 ROC-AUC: 0.900, Brier: 0.0602).",
+                "note": "14-day monsoon arrival outlook based on current weather patterns.",
             },
         ],
         "historical_onsets": [

@@ -35,10 +35,10 @@ export default function HyperlocalMap() {
         setLoading(false);
       })
       .catch(() => {
-        setError('Unable to load geospatial forecast snapshot.');
+        setError(lang === 'en' ? 'Unable to load map right now.' : 'अभी नक्शा लोड नहीं हो सका।');
         setLoading(false);
       });
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     loadMap(snapshotDate, selectedState);
@@ -48,7 +48,7 @@ export default function HyperlocalMap() {
     const q = searchText.trim().toLowerCase();
     return features.filter((f) => {
       if (selectedRisk !== 'ALL' && f.risk_level !== selectedRisk) return false;
-      if (q && !(f.block.toLowerCase().includes(q) || f.district.toLowerCase().includes(q) || f.block_id.toLowerCase().includes(q))) {
+      if (q && !(f.block.toLowerCase().includes(q) || f.district.toLowerCase().includes(q))) {
         return false;
       }
       return true;
@@ -82,9 +82,13 @@ export default function HyperlocalMap() {
   return (
     <div className="p-5 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-5">
       <PageHeader
-        eyebrow={lang === 'en' ? 'Geospatial Intelligence' : 'भू-स्थानिक मानसून नक्शा'}
-        title={lang === 'en' ? 'Hyperlocal Block Risk Map' : 'हाइपरलोकल ब्लॉक जोखिम नक्शा'}
-        subtitle={`Real frozen XGBoost snapshot · ${filtered.length} visible block nodes (canvas-accelerated)`}
+        eyebrow={lang === 'en' ? 'Regional View' : 'क्षेत्रीय दृश्य'}
+        title={lang === 'en' ? 'Weather & Risk Map' : 'मौसम एवं जोखिम नक्शा'}
+        subtitle={
+          lang === 'en'
+            ? `${filtered.length.toLocaleString()} blocks shown — click any dot to open forecast`
+            : `${filtered.length.toLocaleString()} ब्लॉक — पूर्वानुमान देखने के लिए किसी भी बिंदु पर क्लिक करें`
+        }
         icon={MapIcon}
       />
 
@@ -95,7 +99,7 @@ export default function HyperlocalMap() {
           <input
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Filter block, district, or ID..."
+            placeholder={lang === 'en' ? 'Search block or district...' : 'ब्लॉक या ज़िला खोजें...'}
             className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-[#F7F9F6] border border-[#C8D4CA] text-xs focus:ring-2 focus:ring-[#174B37] focus:outline-none"
           />
         </div>
@@ -106,9 +110,9 @@ export default function HyperlocalMap() {
           className="text-xs font-semibold bg-[#F7F9F6] border border-[#C8D4CA] rounded-xl px-3 py-1.5"
         >
           {(availableDates.length ? availableDates : [
-            { date: '2025-06-21', label: 'Onset Peak (21 Jun 2025)' },
-            { date: '2025-06-27', label: 'Break Peak (27 Jun 2025)' },
-            { date: '2025-09-30', label: 'Retreat (30 Sep 2025)' },
+            { date: '2025-06-21', label: '21 Jun 2025' },
+            { date: '2025-06-27', label: '27 Jun 2025' },
+            { date: '2025-09-30', label: '30 Sep 2025' },
           ]).map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}
         </select>
 
@@ -117,7 +121,7 @@ export default function HyperlocalMap() {
           onChange={(e) => setSelectedState(e.target.value)}
           className="text-xs font-semibold bg-[#F7F9F6] border border-[#C8D4CA] rounded-xl px-3 py-1.5"
         >
-          <option value="ALL">All States / UTs</option>
+          <option value="ALL">{lang === 'en' ? 'All States' : 'सभी राज्य'}</option>
           {states.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
 
@@ -126,17 +130,17 @@ export default function HyperlocalMap() {
           onChange={(e) => setSelectedRisk(e.target.value)}
           className="text-xs font-semibold bg-[#F7F9F6] border border-[#C8D4CA] rounded-xl px-3 py-1.5"
         >
-          <option value="ALL">All Risk Levels ({features.length})</option>
-          <option value="HIGH">High ({counts.HIGH})</option>
-          <option value="MODERATE">Moderate ({counts.MODERATE})</option>
-          <option value="LOW">Low ({counts.LOW})</option>
+          <option value="ALL">{lang === 'en' ? `All Levels (${features.length})` : `सभी स्तर (${features.length})`}</option>
+          <option value="HIGH">{lang === 'en' ? `High (${counts.HIGH})` : `उच्च (${counts.HIGH})`}</option>
+          <option value="MODERATE">{lang === 'en' ? `Moderate (${counts.MODERATE})` : `मध्यम (${counts.MODERATE})`}</option>
+          <option value="LOW">{lang === 'en' ? `Low (${counts.LOW})` : `कम (${counts.LOW})`}</option>
         </select>
 
         <div className="flex bg-[#F0F4F1] p-1 rounded-xl border border-[#E1E8E2] text-xs font-bold">
           {([
-            ['risk', 'Risk'],
-            ['onset', 'Onset 7d'],
-            ['break', 'Break 7d'],
+            ['risk', lang === 'en' ? 'Risk' : 'जोखिम'],
+            ['onset', lang === 'en' ? 'Onset' : 'आगमन'],
+            ['break', lang === 'en' ? 'Dry Spell' : 'सूखा'],
           ] as const).map(([id, label]) => (
             <button
               key={id}
@@ -151,11 +155,11 @@ export default function HyperlocalMap() {
         </div>
       </div>
 
-      {/* Canvas-Accelerated Light Map */}
-      <div className="mm-card rounded-2xl overflow-hidden h-[66vh] relative">
+      {/* Map */}
+      <div className="mm-card rounded-2xl overflow-hidden h-[68vh] relative">
         {loading ? (
           <div className="h-full flex items-center justify-center bg-[#F7F9F6] text-xs font-semibold text-[#174B37]">
-            Loading geospatial block snapshot...
+            {lang === 'en' ? 'Loading map...' : 'नक्शा लोड हो रहा है...'}
           </div>
         ) : error ? (
           <ErrorState message={error} onRetry={() => loadMap(snapshotDate, selectedState)} />
@@ -185,16 +189,20 @@ export default function HyperlocalMap() {
                 <Popup>
                   <div className="min-w-[205px] space-y-2">
                     <div className="border-b border-[#E1E8E2] pb-2">
-                      <div className="text-sm font-extrabold text-[#14241D]">{f.block} Block</div>
-                      <div className="text-[11px] text-[#61746A]">{f.district}, {f.state} · {f.block_id}</div>
+                      <div className="text-sm font-extrabold text-[#14241D]">{f.block}</div>
+                      <div className="text-[11px] text-[#61746A]">{f.district}, {f.state}</div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="bg-[#EBF3FA] p-2 rounded-lg">
-                        <span className="text-[10px] text-[#245A8E] block font-bold">ONSET 7D</span>
+                        <span className="text-[10px] text-[#245A8E] block font-bold">
+                          {lang === 'en' ? 'ONSET' : 'आगमन'}
+                        </span>
                         <span className="text-sm font-extrabold text-[#1D466E] font-mono-num">{f.onset_probability}%</span>
                       </div>
                       <div className="bg-[#FDF4E3] p-2 rounded-lg">
-                        <span className="text-[10px] text-[#8F5D10] block font-bold">BREAK 7D</span>
+                        <span className="text-[10px] text-[#8F5D10] block font-bold">
+                          {lang === 'en' ? 'DRY SPELL' : 'सूखा'}
+                        </span>
                         <span className="text-sm font-extrabold text-[#70480B] font-mono-num">{f.break_probability}%</span>
                       </div>
                     </div>
@@ -202,7 +210,7 @@ export default function HyperlocalMap() {
                       onClick={() => handleOpenBlock(f)}
                       className="w-full py-2 mm-btn-primary text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      <span>Open Block Forecast</span>
+                      <span>{lang === 'en' ? 'Open Forecast' : 'पूर्वानुमान देखें'}</span>
                       <ArrowRight className="h-3 w-3" />
                     </button>
                   </div>
@@ -215,31 +223,31 @@ export default function HyperlocalMap() {
         {/* Map Legend */}
         <div className="absolute bottom-4 right-4 z-[1000] bg-white/95 backdrop-blur-sm p-3.5 rounded-xl border border-[#E1E8E2] shadow-md text-xs space-y-1.5">
           <div className="font-extrabold text-[#14241D] uppercase tracking-wider text-[10px]">
-            {activeLayer === 'risk' ? 'Alert Level' : activeLayer === 'onset' ? 'Onset Threshold (21%)' : 'Break Threshold (5%)'}
+            {activeLayer === 'risk'
+              ? lang === 'en' ? 'Risk Level' : 'जोखिम स्तर'
+              : activeLayer === 'onset'
+              ? lang === 'en' ? 'Onset Chance' : 'आगमन संभावना'
+              : lang === 'en' ? 'Dry-Spell Risk' : 'सूखा जोखिम'}
           </div>
           {activeLayer === 'risk' ? (
             <>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#174B37]" /><span>Low (GREEN)</span></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#E5A33D]" /><span>Moderate (YELLOW)</span></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#B42318]" /><span>High (ORANGE / RED)</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#174B37]" /><span>{lang === 'en' ? 'Low' : 'कम'}</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#E5A33D]" /><span>{lang === 'en' ? 'Moderate' : 'मध्यम'}</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#B42318]" /><span>{lang === 'en' ? 'High' : 'उच्च'}</span></div>
             </>
           ) : activeLayer === 'onset' ? (
             <>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#3478B9]" /><span>≥ 21% Onset Signal</span></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#B7D4EB]" /><span>&lt; 21% Below Threshold</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#3478B9]" /><span>{lang === 'en' ? 'Likely' : 'संभावना अधिक'}</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#B7D4EB]" /><span>{lang === 'en' ? 'Low chance' : 'कम संभावना'}</span></div>
             </>
           ) : (
             <>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#E5A33D]" /><span>≥ 5% Break Signal</span></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#F4DFB4]" /><span>&lt; 5% Low Risk</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#E5A33D]" /><span>{lang === 'en' ? 'Watch' : 'सावधान'}</span></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#F4DFB4]" /><span>{lang === 'en' ? 'Normal' : 'सामान्य'}</span></div>
             </>
           )}
         </div>
       </div>
-
-      <p className="text-[11px] text-[#61746A]">
-        Note: Block coordinates reflect `clean_locations.json`; polygon boundary ingestion awaits LGD `block_id` reconciliation (documented in Researcher Data Quality Audit).
-      </p>
     </div>
   );
 }

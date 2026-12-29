@@ -48,8 +48,8 @@ export default function Dashboard() {
       .catch(() => {
         setError(
           lang === 'en'
-            ? 'Could not reach backend forecast API. Please retry.'
-            : 'सर्वर से पूर्वानुमान डेटा लोड नहीं हो सका। कृपया पुनः प्रयास करें।'
+            ? 'Could not load forecast right now. Please try again.'
+            : 'अभी मौसम की जानकारी लोड नहीं हो सकी। कृपया पुनः प्रयास करें।'
         );
         setLoading(false);
       });
@@ -71,45 +71,45 @@ export default function Dashboard() {
   const rain7d = kpis.rain_7d_mm ?? 0;
   const anomaly = kpis.rainfall_anomaly ?? 0;
 
-  // Smart sowing / irrigation decision derived strictly from live forecast
   let decision = {
     tone: 'forest' as 'forest' | 'amber' | 'neutral',
     bg: 'bg-[#EAF4ED]/65 border-[#C8DECE]',
-    badge: lang === 'en' ? 'Monitor Soil' : 'नमी जांचें',
-    title: lang === 'en' ? 'Check Topsoil Moisture Before Irrigating' : 'सिंचाई से पहले मिट्टी की नमी जांचें',
+    badge: lang === 'en' ? 'Check Soil' : 'नमी जांचें',
+    title: lang === 'en' ? 'Check topsoil moisture before irrigating' : 'सिंचाई से पहले मिट्टी की नमी जांचें',
     desc:
       lang === 'en'
-        ? `Forecast shows ${rain7d} mm over the next 7 days in ${location.block}. Irrigate only if soil is dry 5 cm below the surface.`
-        : `${location.block} में अगले 7 दिनों में ${rain7d} मिमी बारिश संभावित है। 5 सेमी नीचे मिट्टी सूखी होने पर ही सिंचाई करें।`,
+        ? `About ${rain7d} mm of rain is expected over the next 7 days in ${location.block}. Irrigate only if soil feels dry 5 cm down.`
+        : `${location.block} में अगले 7 दिनों में लगभग ${rain7d} मिमी बारिश संभावित है। 5 सेमी नीचे मिट्टी सूखी होने पर ही सिंचाई करें।`,
   };
 
   if (!isLive) {
     decision = {
       tone: 'neutral',
       bg: 'bg-white border-[#E1E8E2]',
-      badge: 'Offline Feed',
-      title: lang === 'en' ? 'Live Weather Feed Unavailable' : 'लाइव मौसम डेटा अनुपलब्ध',
-      desc: lang === 'en'
-        ? 'No synthetic irrigation advisory is issued while live weather APIs are unreachable.'
-        : 'लाइव मौसम डेटा उपलब्ध न होने के कारण अभी कोई अनुमानित सिंचाई सलाह नहीं दिखाई जा रही है।',
+      badge: lang === 'en' ? 'Updating' : 'अपडेट हो रहा है',
+      title: lang === 'en' ? 'Live weather is temporarily unavailable' : 'मौसम डेटा अभी उपलब्ध नहीं है',
+      desc:
+        lang === 'en'
+          ? 'Please refresh in a few moments to see the latest irrigation guidance.'
+          : 'ताज़ा सिंचाई सलाह देखने के लिए कृपया थोड़ी देर बाद रीफ्रेश करें।',
     };
   } else if (heavyRainProb >= 60 || rain7d >= 35) {
     decision = {
       tone: 'forest',
       bg: 'bg-[#EAF4ED] border-[#B7D4BF]',
       badge: lang === 'en' ? 'Hold Irrigation' : 'सिंचाई रोकें',
-      title: lang === 'en' ? 'Hold Irrigation — Rain Expected Soon' : 'आज सिंचाई रोकें — बारिश संभावित है',
+      title: lang === 'en' ? 'Hold irrigation — rain expected soon' : 'आज सिंचाई रोकें — बारिश संभावित है',
       desc:
         lang === 'en'
-          ? `${rain7d} mm rainfall forecast in 7 days (${heavyRainProb}% heavy rain risk). Keep pump off and clear drainage channels.`
-          : `अगले 7 दिनों में ${rain7d} मिमी बारिश (${heavyRainProb}% जोखिम) का अनुमान है। पंप बंद रखें और नालियां साफ रखें।`,
+          ? `${rain7d} mm rainfall expected in 7 days. Keep pumps off and clear field drainage channels.`
+          : `अगले 7 दिनों में ${rain7d} मिमी बारिश का अनुमान है। पंप बंद रखें और खेत की नालियां साफ रखें।`,
     };
   } else if (rain7d < 5 && (breakProb >= 5 || !kpis.is_monsoon_season)) {
     decision = {
       tone: 'amber',
       bg: 'bg-[#FDF4E3]/75 border-[#F0D4A0]',
-      badge: lang === 'en' ? 'Dry Window' : 'शुष्क मौसम',
-      title: lang === 'en' ? 'Light Evening Irrigation Recommended' : 'शाम को हल्की सिंचाई करें',
+      badge: lang === 'en' ? 'Dry Spell' : 'शुष्क मौसम',
+      title: lang === 'en' ? 'Light evening irrigation recommended' : 'शाम को हल्की सिंचाई करें',
       desc:
         lang === 'en'
           ? `Only ${rain7d} mm expected over 7 days in ${location.block}. Water after 5:00 PM to reduce evaporation and apply mulch.`
@@ -120,9 +120,9 @@ export default function Dashboard() {
   return (
     <div className="p-5 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
       <PageHeader
-        eyebrow={`${location.state} · ${location.district} · ${location.block}`}
-        title={lang === 'en' ? 'Farmer Home Dashboard' : 'किसान मुख्य डैशबोर्ड'}
-        subtitle={`${location.panchayat} · ${data.data_source} · ${data.model_version}`}
+        eyebrow={`${location.district}, ${location.state}`}
+        title={lang === 'en' ? `${location.block} Overview` : `${location.block} मौसम अवलोकन`}
+        subtitle={location.panchayat}
         icon={LayoutDashboard}
         actions={
           <>
@@ -144,13 +144,13 @@ export default function Dashboard() {
         }
       />
 
-      {/* Primary Action Decision Card */}
+      {/* Today's Action Card */}
       <div className={`rounded-2xl border p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${decision.bg}`}>
         <div className="space-y-1.5 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <StatusBadge tone={decision.tone}>{decision.badge}</StatusBadge>
             <span className="text-[11px] font-semibold text-[#61746A]">
-              {lang === 'en' ? 'Daily Farm Action' : 'दैनिक कृषि निर्णय'}
+              {lang === 'en' ? 'Today’s Advice' : 'आज की सलाह'}
             </span>
           </div>
           <h2 className="text-lg sm:text-xl font-extrabold text-[#14241D]">{decision.title}</h2>
@@ -169,7 +169,7 @@ export default function Dashboard() {
       <div className="mm-card mm-hero-surface rounded-2xl p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
         <div className="space-y-1.5 max-w-xl">
           <StatusBadge tone={isLive ? 'forest' : 'amber'}>
-            {isLive ? data.monsoon_status.status : 'Feed Unavailable'}
+            {isLive ? data.monsoon_status.status : lang === 'en' ? 'Updating' : 'अपडेट'}
           </StatusBadge>
           <h3 className="text-xl font-extrabold text-[#14241D]">
             {lang === 'en' ? data.monsoon_status.headline_en : data.monsoon_status.headline_hi}
@@ -179,10 +179,10 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full lg:w-auto">
           {[
-            { icon: Thermometer, color: 'text-[#E5A33D]', label: 'Temp', val: liveWeather?.current?.temperature_c != null ? `${liveWeather.current.temperature_c}°C` : 'N/A' },
-            { icon: Droplets, color: 'text-[#3478B9]', label: 'Humidity', val: liveWeather?.current?.humidity_pct != null ? `${liveWeather.current.humidity_pct}%` : 'N/A' },
-            { icon: Wind, color: 'text-[#174B37]', label: 'Wind', val: liveWeather?.current?.wind_speed_kmh != null ? `${liveWeather.current.wind_speed_kmh} km/h` : 'N/A' },
-            { icon: CloudRain, color: 'text-[#3478B9]', label: 'Rain Now', val: isLive ? `${liveWeather?.current?.current_rain_mm ?? 0} mm` : 'N/A' },
+            { icon: Thermometer, color: 'text-[#E5A33D]', label: lang === 'en' ? 'Temp' : 'तापमान', val: liveWeather?.current?.temperature_c != null ? `${liveWeather.current.temperature_c}°C` : '--' },
+            { icon: Droplets, color: 'text-[#3478B9]', label: lang === 'en' ? 'Humidity' : 'नमी', val: liveWeather?.current?.humidity_pct != null ? `${liveWeather.current.humidity_pct}%` : '--' },
+            { icon: Wind, color: 'text-[#174B37]', label: lang === 'en' ? 'Wind' : 'हवा', val: liveWeather?.current?.wind_speed_kmh != null ? `${liveWeather.current.wind_speed_kmh} km/h` : '--' },
+            { icon: CloudRain, color: 'text-[#3478B9]', label: lang === 'en' ? 'Rain Now' : 'अभी बारिश', val: isLive ? `${liveWeather?.current?.current_rain_mm ?? 0} mm` : '--' },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -198,15 +198,21 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Thermal Caution Cards when triggered by real temperatures */}
+      {/* Heat / Frost Warnings */}
       {((kpis.max_temp_7d != null && kpis.max_temp_7d >= 38) || (kpis.min_temp_7d != null && kpis.min_temp_7d <= 6)) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {kpis.max_temp_7d != null && kpis.max_temp_7d >= 38 && (
             <div className="p-4 rounded-2xl bg-[#FDF4E3] border border-[#F0D4A0] flex items-start gap-3">
               <Flame className="h-5 w-5 text-[#E5A33D] flex-shrink-0 mt-0.5" />
               <div className="text-xs text-[#70480B]">
-                <div className="font-bold text-sm">Heatwave Caution (Max {kpis.max_temp_7d}°C)</div>
-                <p>Apply mulching and avoid midday chemical sprays.</p>
+                <div className="font-bold text-sm">
+                  {lang === 'en' ? `Heat Caution (Max ${kpis.max_temp_7d}°C)` : `लू चेतावनी (अधिकतम ${kpis.max_temp_7d}°C)`}
+                </div>
+                <p>
+                  {lang === 'en'
+                    ? 'Apply mulching and avoid midday chemical sprays.'
+                    : 'मल्चिंग बनाए रखें और दोपहर में छिड़काव से बचें।'}
+                </p>
               </div>
             </div>
           )}
@@ -214,70 +220,96 @@ export default function Dashboard() {
             <div className="p-4 rounded-2xl bg-[#EBF3FA] border border-[#C5DCEF] flex items-start gap-3">
               <Snowflake className="h-5 w-5 text-[#3478B9] flex-shrink-0 mt-0.5" />
               <div className="text-xs text-[#1D466E]">
-                <div className="font-bold text-sm">Frost Caution (Min {kpis.min_temp_7d}°C)</div>
-                <p>Light evening irrigation protects mustard, potato, and gram crops.</p>
+                <div className="font-bold text-sm">
+                  {lang === 'en' ? `Frost Caution (Min ${kpis.min_temp_7d}°C)` : `पाला चेतावनी (न्यूनतम ${kpis.min_temp_7d}°C)`}
+                </div>
+                <p>
+                  {lang === 'en'
+                    ? 'Light evening irrigation protects mustard, potato, and gram crops.'
+                    : 'सरसों, आलू और चने की फसल को बचाने के लिए शाम को हल्की सिंचाई करें।'}
+                </p>
               </div>
             </div>
           )}
         </div>
       )}
 
-      {/* 5 Focused Core KPIs (Clean, minimal, zero fake confidence) */}
+      {/* Key Outlook Numbers */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <StatCard
-          label={lang === 'en' ? 'Onset (4d Proxy)' : 'आगमन (4 दिन)'}
-          value={isLive && kpis.onset_4d_proxy != null ? `${kpis.onset_4d_proxy}%` : 'N/A'}
+          label={lang === 'en' ? 'Onset Chance (4 Days)' : 'आगमन (4 दिन)'}
+          value={isLive && kpis.onset_4d_proxy != null ? `${kpis.onset_4d_proxy}%` : '--'}
           sub={`${kpis.rain_4d_mm ?? 0} mm rain`}
           subTone="forest"
           icon={CloudSun}
         />
         <StatCard
-          label={lang === 'en' ? 'Onset (7d ML)' : 'आगमन (7 दिन)'}
-          value={isLive ? `${onsetProb}%` : 'N/A'}
-          sub={onsetProb >= 21 ? 'Above 21% threshold' : 'Below 21% threshold'}
+          label={lang === 'en' ? 'Onset Chance (7 Days)' : 'आगमन (7 दिन)'}
+          value={isLive ? `${onsetProb}%` : '--'}
+          sub={
+            onsetProb >= 21
+              ? lang === 'en' ? 'Likely soon' : 'संभावना अधिक'
+              : lang === 'en' ? 'Low chance' : 'संभावना कम'
+          }
           subTone={onsetProb >= 21 ? 'rain' : 'neutral'}
           icon={CloudRain}
           iconColor="text-[#3478B9]"
         />
         <StatCard
-          label={lang === 'en' ? 'Break Risk (7d ML)' : 'सूखा जोखिम (7 दिन)'}
-          value={isLive ? `${breakProb}%` : 'N/A'}
-          sub={`${kpis.expected_dry_days_14d ?? 0} dry days / 14d`}
+          label={lang === 'en' ? 'Dry-Spell Risk (7d)' : 'सूखा जोखिम (7 दिन)'}
+          value={isLive ? `${breakProb}%` : '--'}
+          sub={
+            lang === 'en'
+              ? `${kpis.expected_dry_days_14d ?? 0} dry days ahead`
+              : `${kpis.expected_dry_days_14d ?? 0} सूखे दिन संभावित`
+          }
           subTone={breakProb >= 5 ? 'amber' : 'forest'}
           icon={SunMedium}
           iconColor="text-[#E5A33D]"
         />
         <StatCard
           label={lang === 'en' ? 'Heavy Rain Risk' : 'भारी वर्षा जोखिम'}
-          value={isLive ? `${heavyRainProb}%` : 'N/A'}
-          sub={heavyRainProb >= 60 ? 'Warning elevated' : 'Manageable'}
+          value={isLive ? `${heavyRainProb}%` : '--'}
+          sub={
+            heavyRainProb >= 60
+              ? lang === 'en' ? 'Stay alert' : 'सावधान रहें'
+              : lang === 'en' ? 'Normal' : 'सामान्य'
+          }
           subTone={heavyRainProb >= 60 ? 'danger' : 'neutral'}
           icon={ShieldAlert}
           iconColor={heavyRainProb >= 60 ? 'text-[#B42318]' : 'text-[#61746A]'}
         />
         <StatCard
-          label={lang === 'en' ? '7d Rainfall' : '7-दिन वर्षा'}
-          value={isLive ? `${rain7d} mm` : 'N/A'}
-          sub={isLive ? `${anomaly > 0 ? '+' : ''}${anomaly}% vs reference` : 'Unavailable'}
+          label={lang === 'en' ? 'Next 7 Days Rain' : 'अगले 7 दिन वर्षा'}
+          value={isLive ? `${rain7d} mm` : '--'}
+          sub={
+            isLive
+              ? anomaly > 10
+                ? lang === 'en' ? 'Above normal' : 'सामान्य से अधिक'
+                : anomaly < -10
+                ? lang === 'en' ? 'Below normal' : 'सामान्य से कम'
+                : lang === 'en' ? 'Near normal' : 'सामान्य के करीब'
+              : '--'
+          }
           subTone={anomaly > 10 ? 'rain' : anomaly < -10 ? 'amber' : 'neutral'}
           icon={TrendingUp}
           iconColor="text-[#3478B9]"
         />
       </div>
 
-      {/* Rainfall Trend Chart */}
+      {/* Rainfall Chart */}
       <div className="mm-card rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-extrabold text-[#14241D]">
-              {lang === 'en' ? 'Upcoming Daily Rainfall Outlook' : 'आगामी दैनिक वर्षा पूर्वानुमान'}
+              {lang === 'en' ? 'Upcoming Daily Rainfall' : 'आगामी दैनिक वर्षा'}
             </h3>
             <p className="text-xs text-[#61746A]">
-              {data.uncertainty?.note}
+              {lang === 'en' ? 'Expected rain in mm per day' : 'प्रतिदिन अनुमानित बारिश (मिमी में)'}
             </p>
           </div>
           <Link to="/forecast" className="text-xs font-bold text-[#3478B9] hover:underline">
-            {lang === 'en' ? 'Full Rainfall Forecast →' : 'विस्तृत पूर्वानुमान →'}
+            {lang === 'en' ? 'View 14-day forecast →' : '14 दिन का पूर्वानुमान →'}
           </Link>
         </div>
 
@@ -301,25 +333,25 @@ export default function Dashboard() {
                   stroke="#3478B9"
                   strokeWidth={2.5}
                   fill="url(#rainBlueFill)"
-                  name="Rainfall (mm)"
+                  name={lang === 'en' ? 'Rainfall (mm)' : 'वर्षा (मिमी)'}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         ) : (
           <div className="py-10 text-center text-xs text-[#61746A] bg-[#F7F9F6] rounded-xl border border-[#E1E8E2]">
-            Forecast timeseries unavailable — no placeholder chart rendered.
+            {lang === 'en' ? 'Rainfall chart is updating. Please refresh shortly.' : 'वर्षा चार्ट अभी अपडेट हो रहा है। कृपया थोड़ी देर बाद देखें।'}
           </div>
         )}
       </div>
 
-      {/* Advisory & Alerts Previews */}
+      {/* Crop Advice & Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="mm-card rounded-2xl p-6 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <StatusBadge tone="forest">
-                <Sprout className="h-3.5 w-3.5" /> {lang === 'en' ? 'Crop Advisory' : 'कृषि सलाह'}
+                <Sprout className="h-3.5 w-3.5" /> {lang === 'en' ? 'Crop Advice' : 'कृषि सलाह'}
               </StatusBadge>
               <span className="text-xs font-semibold text-[#61746A]">
                 {data.crop_preview.crop} · {data.crop_preview.stage}
@@ -330,7 +362,7 @@ export default function Dashboard() {
             </p>
           </div>
           <Link to="/advisory" className="mm-btn-secondary w-full py-2.5 rounded-xl text-xs font-bold text-center inline-flex items-center justify-center gap-1.5">
-            <span>{lang === 'en' ? 'Open 6×6 Crop Advisory & Voice Audio' : 'संपूर्ण कृषि सलाह व ऑडियो खोलें'}</span>
+            <span>{lang === 'en' ? 'Open Crop Advisory' : 'पूरी कृषि सलाह देखें'}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -339,16 +371,16 @@ export default function Dashboard() {
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <StatusBadge tone="amber">
-                <AlertTriangle className="h-3.5 w-3.5" /> {lang === 'en' ? 'Active Alerts' : 'सक्रिय चेतावनियाँ'}
+                <AlertTriangle className="h-3.5 w-3.5" /> {lang === 'en' ? 'Alerts' : 'चेतावनियाँ'}
               </StatusBadge>
               <span className="text-xs font-mono-num text-[#61746A]">
-                {data.alerts_preview.length} item(s)
+                {data.alerts_preview.length}
               </span>
             </div>
             <div className="space-y-2">
               {data.alerts_preview.length === 0 ? (
                 <p className="text-xs text-[#61746A] bg-[#F7F9F6] p-4 rounded-xl border border-[#E1E8E2]">
-                  Live alert evaluation unavailable while weather feed is offline.
+                  {lang === 'en' ? 'No active alerts right now.' : 'अभी कोई सक्रिय चेतावनी नहीं है।'}
                 </p>
               ) : (
                 data.alerts_preview.slice(0, 3).map((alt: any, idx: number) => (
@@ -367,7 +399,7 @@ export default function Dashboard() {
             </div>
           </div>
           <Link to="/alerts" className="mm-btn-secondary w-full py-2.5 rounded-xl text-xs font-bold text-center inline-flex items-center justify-center gap-1.5">
-            <span>{lang === 'en' ? 'Manage Alerts & Preferences' : 'चेतावनी केंद्र खोलें'}</span>
+            <span>{lang === 'en' ? 'View All Alerts' : 'सभी चेतावनियाँ देखें'}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>

@@ -26,13 +26,13 @@ export default function HistoricalAnalysis() {
   return (
     <div className="max-w-6xl mx-auto p-5 sm:p-6 md:p-8 space-y-6">
       <PageHeader
-        eyebrow="ERA5 Reanalysis (June–September)"
-        title={lang === 'en' ? 'Historical Monsoon Comparison' : 'ऐतिहासिक मानसून विश्लेषण (2016–2025)'}
-        subtitle={`${location.block} Block (${location.district}, ${location.state}) · ${Number(location.lat).toFixed(2)}°N, ${Number(location.lon).toFixed(2)}°E`}
+        eyebrow={lang === 'en' ? 'Past 10 Monsoon Seasons' : 'पिछले 10 मानसून सत्र'}
+        title={lang === 'en' ? 'Past Seasons Rainfall' : 'पिछले वर्षों की मानसून वर्षा'}
+        subtitle={`${location.block}, ${location.district}, ${location.state}`}
         icon={HistoryIcon}
         actions={
           <button onClick={load} className="mm-btn-secondary px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            <RefreshCw className="h-3.5 w-3.5" /> {lang === 'en' ? 'Refresh' : 'रीफ्रेश'}
           </button>
         }
       />
@@ -42,14 +42,14 @@ export default function HistoricalAnalysis() {
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard label="Avg JJAS Rain" value={`${data.kpis.avg_monsoon_rainfall} mm`} sub="10-year block mean" />
-            <StatCard label="Avg Onset Date" value={data.kpis.avg_onset_date} sub={`Avg breaks: ${data.kpis.avg_break_periods}/yr`} subTone="rain" />
-            <StatCard label="Wettest Year" value={data.kpis.wettest_year} sub={`+${data.kpis.wettest_anomaly}% (${data.kpis.wettest_rainfall} mm)`} subTone="forest" />
-            <StatCard label="Driest Year" value={data.kpis.driest_year} sub={`${data.kpis.driest_anomaly}% (${data.kpis.driest_rainfall} mm)`} subTone="danger" />
+            <StatCard label={lang === 'en' ? 'Avg Monsoon Rain' : 'औसत मानसून वर्षा'} value={`${data.kpis.avg_monsoon_rainfall} mm`} sub={lang === 'en' ? '10-year average' : '10 साल का औसत'} />
+            <StatCard label={lang === 'en' ? 'Typical Arrival' : 'औसत आगमन'} value={data.kpis.avg_onset_date} sub={lang === 'en' ? `${data.kpis.avg_break_periods} dry spells/yr` : `${data.kpis.avg_break_periods} सूखे दौर/वर्ष`} subTone="rain" />
+            <StatCard label={lang === 'en' ? 'Wettest Year' : 'सबसे अधिक बारिश'} value={data.kpis.wettest_year} sub={`${data.kpis.wettest_rainfall} mm`} subTone="forest" />
+            <StatCard label={lang === 'en' ? 'Driest Year' : 'सबसे कम बारिश'} value={data.kpis.driest_year} sub={`${data.kpis.driest_rainfall} mm`} subTone="danger" />
           </div>
 
           <div className="mm-card rounded-2xl p-6 space-y-3">
-            <h3 className="text-sm font-extrabold text-[#14241D]">Annual JJAS Precipitation (mm)</h3>
+            <h3 className="text-sm font-extrabold text-[#14241D]">{lang === 'en' ? 'Yearly Monsoon Rainfall (mm)' : 'वार्षिक मानसून वर्षा (मिमी)'}</h3>
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.annual_series}>
@@ -107,7 +107,6 @@ export default function HistoricalAnalysis() {
               </div>
             </div>
           </div>
-          <p className="text-[11px] text-[#61746A]">{data.label}</p>
         </>
       )}
     </div>

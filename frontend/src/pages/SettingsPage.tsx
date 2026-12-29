@@ -1,24 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import {
-  fetchGatewayStatus,
-  fetchReady,
-  fetchAlertPreferences,
-  updateAlertPreferences,
-} from '../services/api';
-import { PageHeader, StatusBadge } from '../components/ui/Primitives';
-import { Settings, CheckCircle2 } from 'lucide-react';
+import { fetchAlertPreferences, updateAlertPreferences } from '../services/api';
+import { PageHeader } from '../components/ui/Primitives';
+import { Settings, CheckCircle2, MapPin, ChevronRight } from 'lucide-react';
 
 export default function SettingsPage() {
-  const { lang, setLang, user } = useApp();
-  const [gateway, setGateway] = useState<any>(null);
-  const [ready, setReady] = useState<any>(null);
+  const { lang, setLang, user, location } = useApp();
   const [prefs, setPrefs] = useState<any>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchGatewayStatus().then(setGateway).catch(() => null);
-    fetchReady().then(setReady).catch(() => null);
     if (user) {
       fetchAlertPreferences().then(setPrefs).catch(() => null);
     }
@@ -31,51 +23,93 @@ export default function SettingsPage() {
     setSavedMsg(null);
     try {
       await updateAlertPreferences({ [key]: next[key] });
-      setSavedMsg('Notification preference saved.');
+      setSavedMsg(lang === 'en' ? 'Preference saved.' : 'सेटिंग सेव हो गई।');
     } catch {
-      setSavedMsg('Could not update preferences (sign in required).');
+      setSavedMsg(lang === 'en' ? 'Could not save right now.' : 'अभी सेव नहीं हो सका।');
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-5 sm:p-6 md:p-8 space-y-6">
+    <div className="max-w-3xl mx-auto p-5 sm:p-6 md:p-8 space-y-6">
       <PageHeader
-        eyebrow="Account & System Preferences"
-        title="Platform Settings"
-        subtitle="Language, alert preferences, and live service readiness"
+        eyebrow={lang === 'en' ? 'Account' : 'खाता'}
+        title={lang === 'en' ? 'Settings' : 'सेटिंग्स'}
+        subtitle={lang === 'en' ? 'Language, location, and alert preferences' : 'भाषा, स्थान और चेतावनी प्राथमिकताएँ'}
         icon={Settings}
       />
 
       <div className="mm-card rounded-2xl p-6 space-y-6">
+        {/* Language */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E1E8E2]">
           <div>
-            <h4 className="text-sm font-bold text-[#14241D]">Interface Language</h4>
-            <p className="text-xs text-[#61746A]">English &amp; Hindi supported across Farmer and Researcher views</p>
+            <h4 className="text-sm font-bold text-[#14241D]">
+              {lang === 'en' ? 'Language' : 'भाषा'}
+            </h4>
+            <p className="text-xs text-[#61746A]">
+              {lang === 'en' ? 'Choose English or Hindi' : 'अंग्रेजी या हिंदी चुनें'}
+            </p>
           </div>
           <div className="flex bg-[#F0F4F1] border border-[#E1E8E2] p-1 rounded-xl">
-            <button onClick={() => setLang('en')} className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${lang === 'en' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'}`}>
+            <button
+              onClick={() => setLang('en')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                lang === 'en' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
+              }`}
+            >
               English
             </button>
-            <button onClick={() => setLang('hi')} className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${lang === 'hi' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'}`}>
+            <button
+              onClick={() => setLang('hi')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                lang === 'hi' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
+              }`}
+            >
               हिंदी
             </button>
           </div>
         </div>
 
-        {/* Notification Preferences */}
-        {prefs && (
-          <div className="space-y-3 pb-5 border-b border-[#E1E8E2]">
-            <h4 className="text-sm font-bold text-[#14241D]">Alert Preferences</h4>
+        {/* Saved Location */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E1E8E2]">
+          <div className="space-y-0.5">
+            <h4 className="text-sm font-bold text-[#14241D]">
+              {lang === 'en' ? 'My Location' : 'मेरा स्थान'}
+            </h4>
+            <p className="text-xs text-[#61746A] inline-flex items-center gap-1">
+              <MapPin className="h-3.5 w-3.5 text-[#174B37]" />
+              <span>
+                {location.panchayat}, {location.block}, {location.district}, {location.state}
+              </span>
+            </p>
+          </div>
+          <Link
+            to="/location"
+            className="mm-btn-secondary px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1"
+          >
+            <span>{lang === 'en' ? 'Change' : 'बदलें'}</span>
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        {/* Alert Preferences */}
+        <div className="space-y-3">
+          <h4 className="text-sm font-bold text-[#14241D]">
+            {lang === 'en' ? 'Alert Preferences' : 'चेतावनी प्राथमिकताएँ'}
+          </h4>
+          {prefs ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {[
-                ['in_app_enabled', 'In-App Notifications'],
-                ['sms_enabled', 'SMS Alerts (requires Twilio)'],
-                ['onset_alerts', 'Monsoon Onset Updates'],
-                ['heavy_rain_alerts', 'Heavy Rainfall Warnings'],
-                ['break_alerts', 'Dry-Spell / Break Alerts'],
-                ['thermal_alerts', 'Heatwave & Frost Warnings'],
+                ['in_app_enabled', lang === 'en' ? 'In-App Alerts' : 'ऐप में चेतावनियाँ'],
+                ['sms_enabled', lang === 'en' ? 'SMS Alerts' : 'SMS चेतावनियाँ'],
+                ['onset_alerts', lang === 'en' ? 'Monsoon Onset Updates' : 'मानसून आगमन अपडेट'],
+                ['heavy_rain_alerts', lang === 'en' ? 'Heavy Rainfall Warnings' : 'भारी वर्षा चेतावनी'],
+                ['break_alerts', lang === 'en' ? 'Dry-Spell Warnings' : 'सूखा दौर चेतावनी'],
+                ['thermal_alerts', lang === 'en' ? 'Heat & Frost Warnings' : 'लू एवं पाला चेतावनी'],
               ].map(([k, label]) => (
-                <label key={k} className="flex items-center justify-between p-3 rounded-xl bg-[#F7F9F6] border border-[#E1E8E2] cursor-pointer">
+                <label
+                  key={k}
+                  className="flex items-center justify-between p-3.5 rounded-xl bg-[#F7F9F6] border border-[#E1E8E2] cursor-pointer"
+                >
                   <span className="font-semibold text-[#14241D]">{label}</span>
                   <input
                     type="checkbox"
@@ -86,43 +120,32 @@ export default function SettingsPage() {
                 </label>
               ))}
             </div>
-            {savedMsg && (
-              <div className="text-xs font-semibold text-[#174B37] flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5" /> {savedMsg}
-              </div>
-            )}
-          </div>
-        )}
+          ) : (
+            <p className="text-xs text-[#61746A]">
+              {lang === 'en' ? 'Loading your preferences...' : 'प्राथमिकताएँ लोड हो रही हैं...'}
+            </p>
+          )}
 
-        {/* Service Status */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h4 className="text-sm font-bold text-[#14241D]">ML Engine &amp; Database Readiness</h4>
-              <p className="text-xs text-[#61746A]">
-                {ready ? `${ready.feature_count}-feature XGBoost models · DB ${ready.database_connected ? 'connected' : 'degraded'}` : 'Checking...'}
-              </p>
+          {savedMsg && (
+            <div className="text-xs font-semibold text-[#174B37] flex items-center gap-1.5 pt-1">
+              <CheckCircle2 className="h-3.5 w-3.5" /> {savedMsg}
             </div>
-            <StatusBadge tone={ready?.status === 'ready' ? 'forest' : 'amber'}>
-              {ready ? ready.status.toUpperCase() : 'CHECKING'}
-            </StatusBadge>
-          </div>
-
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h4 className="text-sm font-bold text-[#14241D]">Twilio SMS Delivery</h4>
-              <p className="text-xs text-[#61746A]">
-                {gateway?.twilio_configured
-                  ? 'Credentials active on backend.'
-                  : 'Optional — configure TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER on Render.'}
-              </p>
-            </div>
-            <StatusBadge tone={gateway?.twilio_configured ? 'forest' : 'amber'}>
-              {gateway ? (gateway.twilio_configured ? 'CONFIGURED' : 'NOT CONFIGURED') : 'CHECKING'}
-            </StatusBadge>
-          </div>
+          )}
         </div>
       </div>
+
+      {/* Account Summary */}
+      {user && (
+        <div className="mm-card rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-[#61746A]">
+              {lang === 'en' ? 'Signed in as' : 'लॉगिन खाता'}
+            </div>
+            <div className="text-sm font-extrabold text-[#14241D] mt-0.5">{user.name}</div>
+            <div className="text-xs text-[#61746A] font-mono-num">{user.phone}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

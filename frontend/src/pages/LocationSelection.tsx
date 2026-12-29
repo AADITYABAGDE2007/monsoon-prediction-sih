@@ -88,9 +88,9 @@ export default function LocationSelection() {
   return (
     <div className="max-w-5xl mx-auto p-5 sm:p-6 md:p-8 space-y-6">
       <PageHeader
-        eyebrow={lang === 'en' ? 'Administrative Hierarchy' : 'प्रशासनिक पदानुक्रम'}
+        eyebrow={lang === 'en' ? 'Your Area' : 'आपका क्षेत्र'}
         title={lang === 'en' ? 'Select Your Location' : 'अपना स्थान चुनें'}
-        subtitle={stats ? `${stats.total_locations.toLocaleString()} mapped villages/panchayats across ${stats.total_states} States & UTs` : 'State → District → Block → Village'}
+        subtitle={stats ? `${stats.total_locations.toLocaleString()} villages & panchayats across ${stats.total_states} states` : 'State → District → Block → Village'}
         icon={Compass}
       />
 

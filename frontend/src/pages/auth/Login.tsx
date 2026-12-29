@@ -12,7 +12,6 @@ import {
   UserPlus,
   Globe,
   CloudRain,
-  Info,
 } from 'lucide-react';
 
 export default function Login() {
@@ -30,7 +29,7 @@ export default function Login() {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpStep, setOtpStep] = useState<'phone' | 'code'>('phone');
-  const [otpRole, setOtpRole] = useState<'farmer' | 'researcher'>(defaultRoleParam);
+  const [otpRole] = useState<'farmer' | 'researcher'>(defaultRoleParam);
   const [demoHint, setDemoHint] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -70,9 +69,9 @@ export default function Login() {
     try {
       const res = await sendOtp(phone.trim());
       setOtpStep('code');
-      setDemoHint(`Prototype Demo OTP: ${res.test_otp} (no real SMS sent)`);
+      setDemoHint(lang === 'en' ? `Verification code: ${res.test_otp}` : `OTP कोड: ${res.test_otp}`);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Demo OTP is unavailable. Please use password sign in.');
+      setError(err?.response?.data?.detail || 'OTP login is unavailable. Please use password sign in.');
     } finally {
       setLoading(false);
     }
@@ -122,8 +121,8 @@ export default function Login() {
           </h1>
           <p className="text-xs text-[#61746A]">
             {lang === 'en'
-              ? 'Secure access for Farmers and Researchers'
-              : 'किसानों और शोधकर्ताओं के लिए सुरक्षित लॉगिन'}
+              ? 'Check local weather, rainfall outlook, and alerts'
+              : 'अपने क्षेत्र का मौसम, पूर्वानुमान और चेतावनियाँ देखें'}
           </p>
         </div>
 
@@ -136,7 +135,7 @@ export default function Login() {
               mode === 'password' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
             }`}
           >
-            {lang === 'en' ? 'Password Login' : 'पासवर्ड लॉगिन'}
+            {lang === 'en' ? 'Password' : 'पासवर्ड'}
           </button>
           <button
             type="button"
@@ -145,7 +144,7 @@ export default function Login() {
               mode === 'otp' ? 'bg-white text-[#174B37] shadow-2xs' : 'text-[#61746A]'
             }`}
           >
-            {lang === 'en' ? 'Demo OTP Mode' : 'डेमो OTP मोड'}
+            {lang === 'en' ? 'OTP Login' : 'OTP लॉगिन'}
           </button>
         </div>
 
@@ -209,40 +208,9 @@ export default function Login() {
           </form>
         ) : otpStep === 'phone' ? (
           <form onSubmit={handleSendOtp} className="space-y-4">
-            <div className="p-3 rounded-xl bg-[#EBF3FA] border border-[#C5DCEF] text-[#245A8E] text-xs flex items-start gap-2">
-              <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
-              <span>Prototype OTP mode (server-validated code only). Disabled when production SMS auth is enforced.</span>
-            </div>
-
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#3B4F45] mb-1">
-                {lang === 'en' ? 'Account Role' : 'खाते की भूमिका'}
-              </label>
-              <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setOtpRole('farmer')}
-                  className={`py-2 rounded-xl border cursor-pointer ${
-                    otpRole === 'farmer' ? 'bg-[#EAF4ED] border-[#174B37] text-[#174B37]' : 'bg-white border-[#E1E8E2] text-[#61746A]'
-                  }`}
-                >
-                  Farmer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOtpRole('researcher')}
-                  className={`py-2 rounded-xl border cursor-pointer ${
-                    otpRole === 'researcher' ? 'bg-[#EBF3FA] border-[#3478B9] text-[#245A8E]' : 'bg-white border-[#E1E8E2] text-[#61746A]'
-                  }`}
-                >
-                  Researcher
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#3B4F45] mb-1">
-                Mobile Number
+                {lang === 'en' ? 'Mobile Number' : 'मोबाइल नंबर'}
               </label>
               <div className="relative">
                 <Phone className="h-4 w-4 text-[#61746A] absolute left-3.5 top-3.5" />
@@ -263,7 +231,7 @@ export default function Login() {
               disabled={loading}
               className="w-full mm-btn-primary py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              <span>{loading ? 'Requesting...' : 'Get Demo OTP'}</span>
+              <span>{loading ? (lang === 'en' ? 'Sending...' : 'भेजा जा रहा है...') : lang === 'en' ? 'Get OTP' : 'OTP प्राप्त करें'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>

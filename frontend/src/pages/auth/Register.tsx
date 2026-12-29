@@ -26,7 +26,7 @@ export default function Register() {
   const { lang, setLang, setLocation, setSession } = useApp();
   const [step, setStep] = useState(1);
 
-  const [role, setRole] = useState<'farmer' | 'researcher'>('farmer');
+  const [role] = useState<'farmer' | 'researcher'>('farmer');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -159,10 +159,14 @@ export default function Register() {
             <MapPin className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-extrabold text-[#14241D]">
-            {step === 1 ? 'Create Your Account' : 'Select Primary Block'}
+            {step === 1
+              ? lang === 'en' ? 'Create Your Account' : 'अपना खाता बनाएं'
+              : lang === 'en' ? 'Select Your Block' : 'अपना ब्लॉक चुनें'}
           </h1>
           <p className="text-xs text-[#61746A]">
-            {step === 1 ? 'Choose Farmer or Researcher role with password security' : 'Personalize forecasts to your exact coordinates'}
+            {step === 1
+              ? lang === 'en' ? 'Get local forecasts, alerts, and crop advice' : 'अपने क्षेत्र का पूर्वानुमान, चेतावनियाँ और सलाह पाएं'
+              : lang === 'en' ? 'Choose your village or block for local weather' : 'स्थानीय मौसम के लिए अपना गाँव या ब्लॉक चुनें'}
           </p>
         </div>
 
@@ -179,26 +183,6 @@ export default function Register() {
 
         {step === 1 ? (
           <form onSubmit={handleNext} className="space-y-3.5">
-            <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setRole('farmer')}
-                className={`py-2.5 rounded-xl border cursor-pointer ${
-                  role === 'farmer' ? 'bg-[#EAF4ED] border-[#174B37] text-[#174B37]' : 'bg-white border-[#E1E8E2] text-[#61746A]'
-                }`}
-              >
-                Farmer Account
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole('researcher')}
-                className={`py-2.5 rounded-xl border cursor-pointer ${
-                  role === 'researcher' ? 'bg-[#EBF3FA] border-[#3478B9] text-[#245A8E]' : 'bg-white border-[#E1E8E2] text-[#61746A]'
-                }`}
-              >
-                Researcher Account
-              </button>
-            </div>
 
             <div>
               <label className="block text-[11px] font-bold uppercase text-[#3B4F45] mb-1">Full Name</label>

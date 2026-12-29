@@ -60,9 +60,13 @@ export default function CropAdvisoryPage() {
   return (
     <div className="max-w-6xl mx-auto p-5 sm:p-6 md:p-8 space-y-6">
       <PageHeader
-        eyebrow={lang === 'en' ? 'Rule-Based Agronomic Guidance' : 'कृषि निर्णय सहायता प्रणाली'}
-        title={lang === 'en' ? 'Farming Advisory' : 'फसल-विशिष्ट कृषि सलाह'}
-        subtitle={`${location.block} Block · Weather-aware 6 × 6 crop & growth-stage engine`}
+        eyebrow={`${location.district}, ${location.state}`}
+        title={lang === 'en' ? 'Crop Advisory' : 'कृषि सलाह'}
+        subtitle={
+          lang === 'en'
+            ? `${location.block} · Advice tailored to your crop and local weather`
+            : `${location.block} · आपकी फसल और स्थानीय मौसम के अनुसार सलाह`
+        }
         icon={Sprout}
       />
 
@@ -140,7 +144,7 @@ export default function CropAdvisoryPage() {
 
           <div className="p-4 rounded-2xl bg-[#EBF3FA] border border-[#C5DCEF] space-y-1">
             <div className="text-[11px] font-bold uppercase text-[#245A8E] flex items-center gap-1.5">
-              <HelpCircle className="h-3.5 w-3.5" /> {lang === 'en' ? 'Atmospheric Context' : 'यह सलाह क्यों?'}
+              <HelpCircle className="h-3.5 w-3.5" /> {lang === 'en' ? 'Why this matters' : 'यह सलाह क्यों?'}
             </div>
             <p className="text-sm text-[#1D466E] leading-relaxed">
               {lang === 'en' ? data.why_advisory.en : data.why_advisory.hi}
