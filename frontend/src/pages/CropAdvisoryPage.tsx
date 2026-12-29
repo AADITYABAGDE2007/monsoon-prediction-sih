@@ -21,10 +21,10 @@ export default function CropAdvisoryPage() {
       setIsSpeaking(false);
     }
     setLoading(true);
-    fetchAdvisory(selectedCrop, selectedStage, String(location.id))
+    fetchAdvisory(selectedCrop, selectedStage, location)
       .then((res) => { setData(res); setLoading(false); })
       .catch(() => setLoading(false));
-  }, [selectedCrop, selectedStage, location.id]);
+  }, [selectedCrop, selectedStage, location.block_id, location.lat, location.lon]);
 
   useEffect(() => () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }, []);
 

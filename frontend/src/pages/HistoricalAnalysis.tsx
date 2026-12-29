@@ -14,10 +14,10 @@ export default function HistoricalAnalysis() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchHistory(String(location.id))
+    fetchHistory(location)
       .then((res) => { setData(res); setLoading(false); })
-      .catch(() => { setError('Unable to load ERA5 historical archive.'); setLoading(false); });
-  }, [location.id]);
+      .catch(() => { setError('Unable to load past rainfall records right now.'); setLoading(false); });
+  }, [location.block_id, location.lat, location.lon]);
 
   useEffect(() => { load(); }, [load]);
 

@@ -14,7 +14,7 @@ export default function BreakPage() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchBreak(String(location.id))
+    fetchBreak(location)
       .then((res) => {
         setData(res);
         setLoading(false);
@@ -23,7 +23,7 @@ export default function BreakPage() {
         setError(lang === 'en' ? 'Unable to load dry-spell forecast.' : 'सूखा दौर की जानकारी लोड नहीं हो सकी।');
         setLoading(false);
       });
-  }, [location.id, lang]);
+  }, [location.block_id, location.lat, location.lon, lang]);
 
   useEffect(() => {
     load();
@@ -34,7 +34,7 @@ export default function BreakPage() {
       <PageHeader
         eyebrow={`${location.district}, ${location.state}`}
         title={lang === 'en' ? 'Dry-Spell Outlook' : 'सूखा दौर एवं वर्षा कमी'}
-        subtitle={location.block}
+        subtitle={`${location.panchayat && location.panchayat !== location.block ? `${location.panchayat}, ` : ''}${location.block}`}
         icon={SunMedium}
       />
 

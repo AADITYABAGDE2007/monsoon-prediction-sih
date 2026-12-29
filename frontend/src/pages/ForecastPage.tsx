@@ -25,13 +25,13 @@ export default function ForecastPage() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchForecast(String(location.id), horizon)
+    fetchForecast(location, horizon)
       .then((res) => { setData(res); setLoading(false); })
       .catch(() => {
         setError(lang === 'en' ? 'Unable to load rainfall forecast.' : 'वर्षा पूर्वानुमान लोड नहीं हो सका।');
         setLoading(false);
       });
-  }, [location.id, horizon, lang]);
+  }, [location.block_id, location.lat, location.lon, horizon, lang]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -42,7 +42,7 @@ export default function ForecastPage() {
       <PageHeader
         eyebrow={`${location.district}, ${location.state}`}
         title={lang === 'en' ? 'Rainfall Forecast' : 'वर्षा पूर्वानुमान'}
-        subtitle={location.block}
+        subtitle={`${location.panchayat && location.panchayat !== location.block ? `${location.panchayat}, ` : ''}${location.block}`}
         icon={CalendarDays}
         actions={
           <div className="flex items-center bg-white p-1 border border-[#E1E8E2] gap-1">

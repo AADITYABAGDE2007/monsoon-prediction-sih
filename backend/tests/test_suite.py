@@ -324,6 +324,32 @@ class MonsoonMitraBackendTests(unittest.TestCase):
         self.assertGreaterEqual(nearest.json()["distance_km"], 0.0)
         self.assertEqual(self.client.get("/api/v1/locations/nearest?lat=200&lon=77").status_code, 422)
 
+        # Exact village coordinates, geocode/reverse validation, and safe block_id format
+        from app.services.geocoding import make_geo_block_id
+        from app.security import sanitize_safe_id
+        from app.routes.monsoonmitra import resolve_location
+
+        slug = make_geo_block_id(21.7434, 78.6299)
+        self.assertEqual(sanitize_safe_id(slug), slug)
+        exact = resolve_location(
+            lat=21.7434,
+            lon=78.6299,
+            name="Sawajpani",
+            block="Pandhurna",
+            district="Pandhurna",
+            state="Madhya Pradesh",
+        )
+        self.assertEqual(exact["panchayat"], "Sawajpani")
+        self.assertEqual(exact["district"], "Pandhurna")
+        self.assertAlmostEqual(exact["lat"], 21.7434, places=4)
+        self.assertAlmostEqual(exact["lon"], 78.6299, places=4)
+
+        self.assertEqual(self.client.get("/api/v1/locations/geocode?q=a").status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/locations/reverse?lat=200&lon=78").status_code, 422)
+        rev = self.client.get("/api/v1/locations/reverse?lat=21.7434&lon=78.6299")
+        self.assertEqual(rev.status_code, 200)
+        self.assertAlmostEqual(rev.json()["location"]["lat"], 21.7434, places=4)
+
         mp = self.client.get("/api/v1/map/data?date=2025-06-27")
         self.assertEqual(mp.status_code, 200)
         self.assertEqual(len(mp.json()["features"]), 1631)

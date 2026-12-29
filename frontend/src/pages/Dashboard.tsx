@@ -40,7 +40,7 @@ export default function Dashboard() {
   const loadData = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchDashboard(String(location.id))
+    fetchDashboard(location)
       .then((res) => {
         setData(res);
         setLoading(false);
@@ -53,7 +53,7 @@ export default function Dashboard() {
         );
         setLoading(false);
       });
-  }, [location.id, lang]);
+  }, [location.block_id, location.lat, location.lon, location.panchayat, location.block, location.district, location.state, lang]);
 
   useEffect(() => {
     loadData();
@@ -121,8 +121,12 @@ export default function Dashboard() {
     <div className="p-5 sm:p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
       <PageHeader
         eyebrow={`${location.district}, ${location.state}`}
-        title={lang === 'en' ? `${location.block} Overview` : `${location.block} मौसम अवलोकन`}
-        subtitle={location.panchayat}
+        title={lang === 'en' ? `${location.panchayat || location.block} Overview` : `${location.panchayat || location.block} मौसम अवलोकन`}
+        subtitle={
+          location.panchayat && location.panchayat.toLowerCase() !== location.block.toLowerCase()
+            ? `${location.block} · ${Number(location.lat).toFixed(3)}°N, ${Number(location.lon).toFixed(3)}°E`
+            : `${Number(location.lat).toFixed(3)}°N, ${Number(location.lon).toFixed(3)}°E`
+        }
         icon={LayoutDashboard}
         actions={
           <>

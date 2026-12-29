@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import math
 import os
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Tuple
 
 from fastapi import APIRouter, Query, Body, Depends
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from ..services.weather_sync import fetch_live_atmospheric_data, fetch_historica
 from ..services.live_inference import run_live_model_inference
 from ..services.advisory_engine import generate_crop_advisory
 from ..services.notification_service import sync_block_notifications, acknowledge_notification
+from ..services.geocoding import geocode_india, reverse_geocode_india, make_geo_block_id
 
 router = APIRouter()
 
@@ -41,7 +42,42 @@ SNAPSHOT_LABELS = {
 }
 
 
-def resolve_location(location_id: Optional[str] = None) -> Dict[str, Any]:
+def _find_nearest_static_loc(lat: float, lon: float) -> Tuple[Dict[str, Any], float]:
+    nearest = min(
+        LOCATIONS,
+        key=lambda item: _haversine_km(lat, lon, float(item["lat"]), float(item["lon"])),
+    )
+    return nearest, _haversine_km(lat, lon, float(nearest["lat"]), float(nearest["lon"]))
+
+
+def resolve_location(
+    location_id: Optional[str] = None,
+    lat: Optional[float] = None,
+    lon: Optional[float] = None,
+    name: Optional[str] = None,
+    block: Optional[str] = None,
+    district: Optional[str] = None,
+    state: Optional[str] = None,
+) -> Dict[str, Any]:
+    if lat is not None and lon is not None and -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0:
+        lat_r = round(float(lat), 5)
+        lon_r = round(float(lon), 5)
+        nearest, _ = _find_nearest_static_loc(lat_r, lon_r)
+        clean_panchayat = (name or "").strip()[:120] or (block or "").strip()[:120] or nearest["panchayat"]
+        clean_block = (block or "").strip()[:120] or clean_panchayat
+        clean_district = (district or "").strip()[:120] or nearest["district"]
+        clean_state = (state or "").strip()[:120] or nearest["state"]
+        return {
+            "id": 0,
+            "state": clean_state,
+            "district": clean_district,
+            "block": clean_block,
+            "panchayat": clean_panchayat,
+            "block_id": make_geo_block_id(lat_r, lon_r),
+            "lat": lat_r,
+            "lon": lon_r,
+            "is_exact": True,
+        }
     if location_id and location_id in LOC_BY_ID:
         return LOC_BY_ID[location_id]
     return DEFAULT_LOC
@@ -193,7 +229,7 @@ def _build_dynamic_alerts(
     temp_c = curr.get("temperature_c")
     humidity = curr.get("humidity_pct")
     synced_at = weather_data.get("synced_at", "Just now")
-    loc_key = str(loc["id"])
+    loc_key = str(loc["id"]) if loc.get("id") else str(loc.get("block_id", "custom"))
     alerts_list: List[Dict[str, Any]] = []
 
     if heavy_rain_risk >= 60 or rain_7d >= 50:
@@ -383,20 +419,76 @@ def get_nearest_location(
     lat: float = Query(..., ge=-90.0, le=90.0),
     lon: float = Query(..., ge=-180.0, le=180.0),
 ):
-    nearest = min(
-        LOCATIONS,
-        key=lambda item: _haversine_km(lat, lon, float(item["lat"]), float(item["lon"])),
-    )
-    distance_km = _haversine_km(lat, lon, float(nearest["lat"]), float(nearest["lon"]))
+    nearest, distance_km = _find_nearest_static_loc(lat, lon)
     return {
         "location": nearest,
         "distance_km": round(distance_km, 1),
     }
 
 
+@router.get("/locations/geocode")
+async def geocode_locations(
+    q: str = Query(..., min_length=2, max_length=120),
+    limit: int = Query(12, ge=1, le=20),
+):
+    results = await geocode_india(q, limit=limit)
+    if not results:
+        # Graceful offline fallback to local index
+        query = q.strip().lower()
+        for item in LOCATIONS:
+            if (
+                query in item["block"].lower()
+                or query in item["district"].lower()
+                or query in item["panchayat"].lower()
+                or query in item["state"].lower()
+            ):
+                results.append(item)
+                if len(results) >= limit:
+                    break
+    return {"results": results}
+
+
+@router.get("/locations/reverse")
+async def reverse_location(
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lon: float = Query(..., ge=-180.0, le=180.0),
+):
+    live = await reverse_geocode_india(lat, lon)
+    if live:
+        return {"location": live, "distance_km": 0.0, "exact": True}
+
+    nearest, distance_km = _find_nearest_static_loc(lat, lon)
+    lat_r = round(float(lat), 5)
+    lon_r = round(float(lon), 5)
+    return {
+        "location": {
+            "id": 0,
+            "state": nearest["state"],
+            "district": nearest["district"],
+            "block": nearest["block"],
+            "panchayat": f"{nearest['block']} area",
+            "block_id": make_geo_block_id(lat_r, lon_r),
+            "lat": lat_r,
+            "lon": lon_r,
+            "is_exact": True,
+            "source": "fallback",
+        },
+        "distance_km": round(distance_km, 1),
+        "exact": False,
+    }
+
+
 @router.get("/weather/live")
-async def get_live_weather(location_id: Optional[str] = Query(None)):
-    loc = resolve_location(location_id)
+async def get_live_weather(
+    location_id: Optional[str] = Query(None),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
+    name: Optional[str] = Query(None, max_length=120),
+    block: Optional[str] = Query(None, max_length=120),
+    district: Optional[str] = Query(None, max_length=120),
+    state: Optional[str] = Query(None, max_length=120),
+):
+    loc = resolve_location(location_id, lat, lon, name, block, district, state)
     weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
     return {
         "location": loc,
@@ -408,8 +500,16 @@ async def get_live_weather(location_id: Optional[str] = Query(None)):
 
 # 2. Complete Farmer Home Dashboard
 @router.get("/dashboard")
-async def get_dashboard(location_id: Optional[str] = Query(None)):
-    loc = resolve_location(location_id)
+async def get_dashboard(
+    location_id: Optional[str] = Query(None),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
+    name: Optional[str] = Query(None, max_length=120),
+    block: Optional[str] = Query(None, max_length=120),
+    district: Optional[str] = Query(None, max_length=120),
+    state: Optional[str] = Query(None, max_length=120),
+):
+    loc = resolve_location(location_id, lat, lon, name, block, district, state)
     weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
     inference = run_live_model_inference(weather_data)
     m = _compute_metrics(weather_data, inference)
@@ -549,8 +649,16 @@ async def get_dashboard(location_id: Optional[str] = Query(None)):
 
 # 3. Dedicated Monsoon Onset Endpoint (4d forecast proxy + 7d & 14d calibrated XGBoost)
 @router.get("/onset")
-async def get_onset_outlook(location_id: Optional[str] = Query(None)):
-    loc = resolve_location(location_id)
+async def get_onset_outlook(
+    location_id: Optional[str] = Query(None),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
+    name: Optional[str] = Query(None, max_length=120),
+    block: Optional[str] = Query(None, max_length=120),
+    district: Optional[str] = Query(None, max_length=120),
+    state: Optional[str] = Query(None, max_length=120),
+):
+    loc = resolve_location(location_id, lat, lon, name, block, district, state)
     weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
     inference = run_live_model_inference(weather_data)
     m = _compute_metrics(weather_data, inference)
@@ -615,8 +723,16 @@ async def get_onset_outlook(location_id: Optional[str] = Query(None)):
 
 # 4. Dedicated Monsoon Break / Dry-Spell Endpoint
 @router.get("/break")
-async def get_break_outlook(location_id: Optional[str] = Query(None)):
-    loc = resolve_location(location_id)
+async def get_break_outlook(
+    location_id: Optional[str] = Query(None),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
+    name: Optional[str] = Query(None, max_length=120),
+    block: Optional[str] = Query(None, max_length=120),
+    district: Optional[str] = Query(None, max_length=120),
+    state: Optional[str] = Query(None, max_length=120),
+):
+    loc = resolve_location(location_id, lat, lon, name, block, district, state)
     weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
     inference = run_live_model_inference(weather_data)
     m = _compute_metrics(weather_data, inference)
@@ -659,8 +775,17 @@ async def get_break_outlook(location_id: Optional[str] = Query(None)):
 
 # 5. Forecast Horizon API
 @router.get("/forecast")
-async def get_forecast(location_id: Optional[str] = Query(None), days: int = Query(16, ge=1, le=30)):
-    loc = resolve_location(location_id)
+async def get_forecast(
+    location_id: Optional[str] = Query(None),
+    days: int = Query(16, ge=1, le=30),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
+    name: Optional[str] = Query(None, max_length=120),
+    block: Optional[str] = Query(None, max_length=120),
+    district: Optional[str] = Query(None, max_length=120),
+    state: Optional[str] = Query(None, max_length=120),
+):
+    loc = resolve_location(location_id, lat, lon, name, block, district, state)
     weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
     inference = run_live_model_inference(weather_data)
     m = _compute_metrics(weather_data, inference)
@@ -745,8 +870,14 @@ async def get_advisory(
     crop: str = Query("Soybean", pattern="^(Soybean|Paddy|Cotton|Maize|Pulses|Wheat)$"),
     growth_stage: str = Query("Sowing", pattern="^(Pre-sowing|Sowing|Vegetative|Flowering|Fruiting|Harvest)$"),
     location_id: Optional[str] = Query(None),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
+    name: Optional[str] = Query(None, max_length=120),
+    block: Optional[str] = Query(None, max_length=120),
+    district: Optional[str] = Query(None, max_length=120),
+    state: Optional[str] = Query(None, max_length=120),
 ):
-    loc = resolve_location(location_id)
+    loc = resolve_location(location_id, lat, lon, name, block, district, state)
     weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
     inference = run_live_model_inference(weather_data)
     m = _compute_metrics(weather_data, inference)
@@ -782,8 +913,16 @@ async def get_advisory(
 
 # 7. Historical Analysis API (Real 10-Year ERA5 Archive)
 @router.get("/history")
-async def get_history(location_id: Optional[str] = Query(None)):
-    loc = resolve_location(location_id)
+async def get_history(
+    location_id: Optional[str] = Query(None),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
+    name: Optional[str] = Query(None, max_length=120),
+    block: Optional[str] = Query(None, max_length=120),
+    district: Optional[str] = Query(None, max_length=120),
+    state: Optional[str] = Query(None, max_length=120),
+):
+    loc = resolve_location(location_id, lat, lon, name, block, district, state)
     hist = await fetch_historical_monsoon(loc["lat"], loc["lon"])
     if hist:
         return {"location": loc, "data_availability": "archive", "generated_at": _utc_now_iso(), **hist}
@@ -891,10 +1030,16 @@ async def get_climate_signals():
 @router.get("/alerts")
 async def get_alerts(
     location_id: Optional[str] = Query(None),
+    lat: Optional[float] = Query(None, ge=-90.0, le=90.0),
+    lon: Optional[float] = Query(None, ge=-180.0, le=180.0),
+    name: Optional[str] = Query(None, max_length=120),
+    block: Optional[str] = Query(None, max_length=120),
+    district: Optional[str] = Query(None, max_length=120),
+    state: Optional[str] = Query(None, max_length=120),
     user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    loc = resolve_location(location_id)
+    loc = resolve_location(location_id, lat, lon, name, block, district, state)
     weather_data = await fetch_live_atmospheric_data(loc["lat"], loc["lon"])
     inference = run_live_model_inference(weather_data)
     m = _compute_metrics(weather_data, inference)

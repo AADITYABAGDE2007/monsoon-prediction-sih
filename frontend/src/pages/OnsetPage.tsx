@@ -14,7 +14,7 @@ export default function OnsetPage() {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchOnset(String(location.id))
+    fetchOnset(location)
       .then((res) => {
         setData(res);
         setLoading(false);
@@ -23,7 +23,7 @@ export default function OnsetPage() {
         setError(lang === 'en' ? 'Unable to load monsoon onset outlook.' : 'मानसून आगमन की जानकारी लोड नहीं हो सकी।');
         setLoading(false);
       });
-  }, [location.id, lang]);
+  }, [location.block_id, location.lat, location.lon, lang]);
 
   useEffect(() => {
     load();
@@ -34,7 +34,7 @@ export default function OnsetPage() {
       <PageHeader
         eyebrow={`${location.district}, ${location.state}`}
         title={lang === 'en' ? 'Monsoon Onset Outlook' : 'मानसून आगमन संभावना'}
-        subtitle={location.block}
+        subtitle={`${location.panchayat && location.panchayat !== location.block ? `${location.panchayat}, ` : ''}${location.block}`}
         icon={CloudSun}
       />
 

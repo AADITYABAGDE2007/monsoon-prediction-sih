@@ -113,6 +113,37 @@ export const verifyOtp = (
   role: 'farmer' | 'researcher' = 'farmer'
 ) => api.post('/api/v1/auth/verify-otp', { phone, otp, name, location_id: locationId, role }).then((r) => r.data);
 
+export interface LocationQueryInput {
+  id?: number | string;
+  lat?: number;
+  lon?: number;
+  panchayat?: string;
+  block?: string;
+  district?: string;
+  state?: string;
+}
+
+const buildLocationParams = (loc?: string | LocationQueryInput): URLSearchParams => {
+  const params = new URLSearchParams();
+  if (!loc) return params;
+  if (typeof loc === 'string') {
+    params.set('location_id', loc);
+    return params;
+  }
+  if (loc.lat != null && loc.lon != null && Number.isFinite(loc.lat) && Number.isFinite(loc.lon)) {
+    params.set('lat', String(loc.lat));
+    params.set('lon', String(loc.lon));
+    if (loc.panchayat) params.set('name', loc.panchayat);
+    if (loc.block) params.set('block', loc.block);
+    if (loc.district) params.set('district', loc.district);
+    if (loc.state) params.set('state', loc.state);
+  }
+  if (loc.id != null && Number(loc.id) > 0) {
+    params.set('location_id', String(loc.id));
+  }
+  return params;
+};
+
 // Locations
 export const fetchLocationStats = () => api.get('/api/v1/locations/stats').then((r) => r.data);
 export const fetchStates = () => api.get('/api/v1/locations/states').then((r) => r.data.states);
@@ -124,35 +155,52 @@ export const fetchPanchayats = (block: string) =>
   api.get(`/api/v1/locations/panchayats?block=${encodeURIComponent(block)}`).then((r) => r.data.panchayats);
 export const searchLocations = (query: string) =>
   api.get(`/api/v1/locations/search?q=${encodeURIComponent(query)}`).then((r) => r.data.results);
+export const geocodeLocations = (query: string) =>
+  api.get(`/api/v1/locations/geocode?q=${encodeURIComponent(query)}`).then((r) => r.data.results);
+export const reverseGeocodeLocation = (lat: number, lon: number) =>
+  api.get(`/api/v1/locations/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`).then((r) => r.data);
 export const fetchNearestLocation = (lat: number, lon: number) =>
   api.get(`/api/v1/locations/nearest?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`).then((r) => r.data);
 
-// Farmer & Shared Forecast APIs
-export const fetchDashboard = (locationId?: string) =>
-  api.get(`/api/v1/dashboard${locationId ? `?location_id=${locationId}` : ''}`).then((r) => r.data);
-export const fetchLiveWeather = (locationId?: string) =>
-  api.get(`/api/v1/weather/live${locationId ? `?location_id=${locationId}` : ''}`).then((r) => r.data);
-export const fetchOnset = (locationId?: string) =>
-  api.get(`/api/v1/onset${locationId ? `?location_id=${locationId}` : ''}`).then((r) => r.data);
-export const fetchBreak = (locationId?: string) =>
-  api.get(`/api/v1/break${locationId ? `?location_id=${locationId}` : ''}`).then((r) => r.data);
-export const fetchForecast = (locationId?: string, days: number = 16) =>
-  api.get(`/api/v1/forecast?days=${days}${locationId ? `&location_id=${locationId}` : ''}`).then((r) => r.data);
-export const fetchAdvisory = (crop: string, growthStage: string, locationId?: string) =>
-  api
-    .get(
-      `/api/v1/advisory?crop=${encodeURIComponent(crop)}&growth_stage=${encodeURIComponent(growthStage)}${
-        locationId ? `&location_id=${locationId}` : ''
-      }`
-    )
-    .then((r) => r.data);
-export const fetchHistory = (locationId?: string) =>
-  api.get(`/api/v1/history${locationId ? `?location_id=${locationId}` : ''}`).then((r) => r.data);
+// Forecast & Advisory APIs (support both exact lat/lon villages and legacy location_id)
+export const fetchDashboard = (loc?: string | LocationQueryInput) => {
+  const qs = buildLocationParams(loc).toString();
+  return api.get(`/api/v1/dashboard${qs ? `?${qs}` : ''}`).then((r) => r.data);
+};
+export const fetchLiveWeather = (loc?: string | LocationQueryInput) => {
+  const qs = buildLocationParams(loc).toString();
+  return api.get(`/api/v1/weather/live${qs ? `?${qs}` : ''}`).then((r) => r.data);
+};
+export const fetchOnset = (loc?: string | LocationQueryInput) => {
+  const qs = buildLocationParams(loc).toString();
+  return api.get(`/api/v1/onset${qs ? `?${qs}` : ''}`).then((r) => r.data);
+};
+export const fetchBreak = (loc?: string | LocationQueryInput) => {
+  const qs = buildLocationParams(loc).toString();
+  return api.get(`/api/v1/break${qs ? `?${qs}` : ''}`).then((r) => r.data);
+};
+export const fetchForecast = (loc?: string | LocationQueryInput, days: number = 16) => {
+  const params = buildLocationParams(loc);
+  params.set('days', String(days));
+  return api.get(`/api/v1/forecast?${params.toString()}`).then((r) => r.data);
+};
+export const fetchAdvisory = (crop: string, growthStage: string, loc?: string | LocationQueryInput) => {
+  const params = buildLocationParams(loc);
+  params.set('crop', crop);
+  params.set('growth_stage', growthStage);
+  return api.get(`/api/v1/advisory?${params.toString()}`).then((r) => r.data);
+};
+export const fetchHistory = (loc?: string | LocationQueryInput) => {
+  const qs = buildLocationParams(loc).toString();
+  return api.get(`/api/v1/history${qs ? `?${qs}` : ''}`).then((r) => r.data);
+};
 export const fetchClimateSignals = () => api.get('/api/v1/climate-signals').then((r) => r.data);
 
 // Alerts & Preferences
-export const fetchAlerts = (locationId?: string) =>
-  api.get(`/api/v1/alerts${locationId ? `?location_id=${locationId}` : ''}`).then((r) => r.data);
+export const fetchAlerts = (loc?: string | LocationQueryInput) => {
+  const qs = buildLocationParams(loc).toString();
+  return api.get(`/api/v1/alerts${qs ? `?${qs}` : ''}`).then((r) => r.data);
+};
 export const acknowledgeAlert = (alertId: string) =>
   api.post('/api/v1/alerts/acknowledge', { alert_id: alertId }).then((r) => r.data);
 export const fetchGatewayStatus = () => api.get('/api/v1/alerts/gateway-status').then((r) => r.data);

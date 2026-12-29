@@ -6,6 +6,7 @@ import {
   fetchDistricts,
   fetchBlocks,
   fetchPanchayats,
+  geocodeLocations,
   registerAccount,
 } from '../../services/api';
 import { detectDeviceLocation } from '../../services/geolocation';
@@ -22,6 +23,7 @@ import {
   CloudRain,
   LocateFixed,
   Loader2,
+  Search,
 } from 'lucide-react';
 
 export default function Register() {
@@ -49,6 +51,11 @@ export default function Register() {
   const [error, setError] = useState<string | null>(null);
   const [detectingGps, setDetectingGps] = useState(false);
   const [gpsNote, setGpsNote] = useState<string | null>(null);
+  const [exactLocation, setExactLocation] = useState<any>(null);
+  const [villageQuery, setVillageQuery] = useState('');
+  const [villageResults, setVillageResults] = useState<any[]>([]);
+  const [searchingVillage, setSearchingVillage] = useState(false);
+  const villageTimerRef = useRef<number | null>(null);
   const pendingPanchayatIdRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -94,27 +101,58 @@ export default function Register() {
     setGpsNote(null);
     try {
       const { location: matched, distanceKm } = await detectDeviceLocation(lang);
-      pendingPanchayatIdRef.current = matched.id;
-      setSelectedState(matched.state);
-      setSelectedDistrict(matched.district);
-      setSelectedBlock(matched.block);
-      setSelectedPanchayatObj({
-        id: matched.id,
-        name: matched.panchayat,
-        block_id: matched.block_id,
-        lat: matched.lat,
-        lon: matched.lon,
-      });
+      setExactLocation(matched);
+      setVillageQuery(matched.panchayat);
+      setVillageResults([]);
       setGpsNote(
         lang === 'en'
-          ? `Detected: ${matched.block}, ${matched.district} (~${distanceKm} km away)`
-          : `मिला: ${matched.block}, ${matched.district} (~${distanceKm} किमी दूर)`
+          ? `Detected: ${matched.panchayat}${matched.block !== matched.panchayat ? `, ${matched.block}` : ''}, ${matched.district}, ${matched.state}${distanceKm > 0 ? ` (~${distanceKm} km away)` : ''}`
+          : `मिला: ${matched.panchayat}${matched.block !== matched.panchayat ? `, ${matched.block}` : ''}, ${matched.district}, ${matched.state}${distanceKm > 0 ? ` (~${distanceKm} किमी दूर)` : ''}`
       );
     } catch (err: any) {
       setError(err?.message || (lang === 'en' ? 'Could not detect location.' : 'लोकेशन नहीं मिल सकी।'));
     } finally {
       setDetectingGps(false);
     }
+  };
+
+  const handleVillageSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const q = e.target.value;
+    setVillageQuery(q);
+    if (villageTimerRef.current) window.clearTimeout(villageTimerRef.current);
+    if (q.trim().length < 2) {
+      setVillageResults([]);
+      setSearchingVillage(false);
+      return;
+    }
+    setSearchingVillage(true);
+    villageTimerRef.current = window.setTimeout(() => {
+      geocodeLocations(q.trim())
+        .then((res) => setVillageResults(res || []))
+        .catch(() => setVillageResults([]))
+        .finally(() => setSearchingVillage(false));
+    }, 450);
+  };
+
+  const handlePickVillage = (item: any) => {
+    const chosen = {
+      id: Number(item.id ?? 0),
+      state: item.state,
+      district: item.district,
+      block: item.block,
+      panchayat: item.panchayat,
+      block_id: item.block_id,
+      lat: Number(item.lat),
+      lon: Number(item.lon),
+    };
+    setExactLocation(chosen);
+    setVillageQuery(chosen.panchayat);
+    setVillageResults([]);
+    setGpsNote(
+      lang === 'en'
+        ? `Selected: ${chosen.panchayat}${chosen.block !== chosen.panchayat ? `, ${chosen.block}` : ''}, ${chosen.district}, ${chosen.state}`
+        : `चुना गया: ${chosen.panchayat}${chosen.block !== chosen.panchayat ? `, ${chosen.block}` : ''}, ${chosen.district}, ${chosen.state}`
+    );
   };
 
   const handleNext = (e: React.FormEvent) => {
@@ -140,7 +178,7 @@ export default function Register() {
     setLoading(true);
     setError(null);
     try {
-      const locId = selectedPanchayatObj?.id || 1;
+      const locId = exactLocation?.id > 0 ? exactLocation.id : selectedPanchayatObj?.id || 1;
       const res = await registerAccount({
         name: name.trim(),
         phone: phone.trim(),
@@ -151,7 +189,9 @@ export default function Register() {
         location_id: locId,
       });
 
-      if (selectedPanchayatObj) {
+      if (exactLocation) {
+        setLocation(exactLocation);
+      } else if (selectedPanchayatObj) {
         setLocation({
           id: selectedPanchayatObj.id,
           state: selectedState,
@@ -293,6 +333,47 @@ export default function Register() {
           </form>
         ) : (
           <form onSubmit={handleComplete} className="space-y-3.5">
+            <div className="relative">
+              <label className="block text-[11px] font-bold uppercase text-[#3B4F45] mb-1">
+                {lang === 'en' ? 'Search Any Village / Town' : 'अपना गाँव या शहर खोजें'}
+              </label>
+              <div className="relative">
+                <Search className="h-4 w-4 text-[#61746A] absolute left-3 top-3" />
+                <input
+                  type="text"
+                  value={villageQuery}
+                  onChange={handleVillageSearch}
+                  placeholder={lang === 'en' ? 'e.g. Sawajpani, Pandhurna...' : 'जैसे Sawajpani, Pandhurna...'}
+                  className="w-full pl-9 pr-9 py-2.5 bg-[#F7F9F6] border border-[#C8D4CA] text-sm text-[#14241D] focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
+                />
+                {searchingVillage && (
+                  <Loader2 className="h-4 w-4 text-[#174B37] animate-spin absolute right-3 top-3" />
+                )}
+              </div>
+              {villageResults.length > 0 && (
+                <div className="mt-1 border border-[#C8D4CA] bg-white max-h-44 overflow-y-auto divide-y divide-[#E1E8E2]">
+                  {villageResults.map((item, idx) => (
+                    <button
+                      key={`${item.block_id}-${idx}`}
+                      type="button"
+                      onClick={() => handlePickVillage(item)}
+                      className="w-full text-left px-3 py-2 hover:bg-[#EAF4ED] cursor-pointer"
+                    >
+                      <div className="text-xs font-bold text-[#14241D] truncate">
+                        {item.panchayat}
+                        {item.block && item.block.toLowerCase() !== item.panchayat.toLowerCase()
+                          ? ` (${item.block})`
+                          : ''}
+                      </div>
+                      <div className="text-[11px] text-[#61746A] truncate">
+                        {item.district}, {item.state}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={handleUseGps}
@@ -313,9 +394,9 @@ export default function Register() {
               </div>
             )}
             {[
-              { label: 'State / UT', value: selectedState, onChange: setSelectedState, opts: states.map((s) => ({ v: s, l: s })) },
-              { label: 'District', value: selectedDistrict, onChange: setSelectedDistrict, opts: districts.map((d) => ({ v: d, l: d })) },
-              { label: 'Block', value: selectedBlock, onChange: setSelectedBlock, opts: blocks.map((b) => ({ v: b, l: b })) },
+              { label: 'State / UT', value: selectedState, onChange: (v: string) => { setExactLocation(null); setGpsNote(null); setSelectedState(v); }, opts: states.map((s) => ({ v: s, l: s })) },
+              { label: 'District', value: selectedDistrict, onChange: (v: string) => { setExactLocation(null); setGpsNote(null); setSelectedDistrict(v); }, opts: districts.map((d) => ({ v: d, l: d })) },
+              { label: 'Block', value: selectedBlock, onChange: (v: string) => { setExactLocation(null); setGpsNote(null); setSelectedBlock(v); }, opts: blocks.map((b) => ({ v: b, l: b })) },
             ].map((f) => (
               <div key={f.label}>
                 <label className="block text-[11px] font-bold uppercase text-[#3B4F45] mb-1">{f.label}</label>

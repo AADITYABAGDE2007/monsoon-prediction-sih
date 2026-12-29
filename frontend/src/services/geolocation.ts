@@ -1,4 +1,4 @@
-import { fetchNearestLocation } from './api';
+import { reverseGeocodeLocation } from './api';
 import type { Language, LocationInfo } from '../context/AppContext';
 
 export interface DetectedLocationResult {
@@ -23,7 +23,7 @@ export function detectDeviceLocation(lang: Language): Promise<DetectedLocationRe
       async (pos) => {
         try {
           const { latitude, longitude } = pos.coords;
-          const res = await fetchNearestLocation(latitude, longitude);
+          const res = await reverseGeocodeLocation(latitude, longitude);
           if (!res?.location) {
             throw new Error(
               lang === 'en'
@@ -34,7 +34,7 @@ export function detectDeviceLocation(lang: Language): Promise<DetectedLocationRe
           const loc = res.location;
           resolve({
             location: {
-              id: loc.id,
+              id: Number(loc.id ?? 0),
               state: loc.state,
               district: loc.district,
               block: loc.block,
@@ -49,8 +49,8 @@ export function detectDeviceLocation(lang: Language): Promise<DetectedLocationRe
           reject(
             new Error(
               lang === 'en'
-                ? 'Could not find a nearby block right now. Please try again.'
-                : 'अभी नजदीकी ब्लॉक नहीं मिल सका। कृपया पुनः प्रयास करें।'
+                ? 'Could not look up your village right now. Please try again.'
+                : 'अभी आपका गाँव नहीं मिल सका। कृपया पुनः प्रयास करें।'
             )
           );
         }

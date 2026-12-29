@@ -53,7 +53,7 @@ export default function TopNavbar() {
               className="hidden sm:flex items-center gap-1.5 mm-btn-secondary px-3 py-1.5 text-xs max-w-xs truncate"
             >
               <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
-              <span className="font-bold truncate">{location.block}</span>
+              <span className="font-bold truncate">{location.panchayat || location.block}</span>
               <span className="truncate hidden md:inline opacity-80">· {location.district}</span>
               <ChevronRight className="h-3 w-3 flex-shrink-0 opacity-75" />
             </Link>

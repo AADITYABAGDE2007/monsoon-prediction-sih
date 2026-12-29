@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useApp, type LocationInfo } from '../context/AppContext';
-import { fetchMapData, fetchNearestLocation } from '../services/api';
+import { fetchMapData, geocodeLocations, reverseGeocodeLocation } from '../services/api';
 import {
   MapContainer,
   TileLayer,
@@ -111,8 +111,33 @@ export default function HyperlocalMap() {
   const [locatingGps, setLocatingGps] = useState(false);
   const [flyTarget, setFlyTarget] = useState<{ lat: number; lon: number; zoom: number; ts: number } | null>(null);
 
+  // Live village search dropdown on map
+  const [geoSuggestions, setGeoSuggestions] = useState<any[]>([]);
+  const [searchingGeo, setSearchingGeo] = useState(false);
+  const geoTimerRef = useRef<number | null>(null);
+
   // Prevent canvas CircleMarker clicks from also triggering underlying map click
   const lastMarkerClickRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (geoTimerRef.current) window.clearTimeout(geoTimerRef.current);
+    const q = searchText.trim();
+    if (q.length < 2) {
+      setGeoSuggestions([]);
+      setSearchingGeo(false);
+      return;
+    }
+    setSearchingGeo(true);
+    geoTimerRef.current = window.setTimeout(() => {
+      geocodeLocations(q)
+        .then((res) => setGeoSuggestions(res || []))
+        .catch(() => setGeoSuggestions([]))
+        .finally(() => setSearchingGeo(false));
+    }, 450);
+    return () => {
+      if (geoTimerRef.current) window.clearTimeout(geoTimerRef.current);
+    };
+  }, [searchText]);
 
   const loadMap = useCallback((dt: string, st: string) => {
     setLoading(true);
@@ -165,11 +190,11 @@ export default function HyperlocalMap() {
         setFlyTarget({ lat, lon, zoom: zoomLevel, ts: Date.now() });
       }
       try {
-        const res = await fetchNearestLocation(lat, lon);
+        const res = await reverseGeocodeLocation(lat, lon);
         if (res?.location) {
           const loc = res.location;
           setPickedBlock({
-            id: loc.id,
+            id: Number(loc.id ?? 0),
             state: loc.state,
             district: loc.district,
             block: loc.block,
@@ -183,8 +208,8 @@ export default function HyperlocalMap() {
       } catch {
         setPinError(
           lang === 'en'
-            ? 'Could not find a matching block here. Try clicking closer to India.'
-            : 'यहाँ नजदीकी ब्लॉक नहीं मिल सका। कृपया नक्शे पर दूसरी जगह चुनें।'
+            ? 'Could not identify this place right now. Try clicking another spot.'
+            : 'अभी इस स्थान की पहचान नहीं हो सकी। कृपया दूसरी जगह चुनें।'
         );
       } finally {
         setResolvingPin(false);
@@ -259,11 +284,35 @@ export default function HyperlocalMap() {
     );
   };
 
+  const handleSelectGeoSuggestion = (item: any) => {
+    const loc: LocationInfo = {
+      id: Number(item.id ?? 0),
+      state: item.state,
+      district: item.district,
+      block: item.block,
+      panchayat: item.panchayat,
+      block_id: item.block_id,
+      lat: Number(item.lat),
+      lon: Number(item.lon),
+    };
+    setPickedCoords([loc.lat, loc.lon]);
+    setPickedBlock(loc);
+    setPickedDistanceKm(0);
+    setPinError(null);
+    setGeoSuggestions([]);
+    setSearchText(item.panchayat);
+    setFlyTarget({ lat: loc.lat, lon: loc.lon, zoom: 12, ts: Date.now() });
+  };
+
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && filtered.length > 0) {
-      const top = filtered[0];
-      handleSelectDot(top);
-      setFlyTarget({ lat: Number(top.lat), lon: Number(top.lon), zoom: 10, ts: Date.now() });
+    if (e.key === 'Enter') {
+      if (geoSuggestions.length > 0) {
+        handleSelectGeoSuggestion(geoSuggestions[0]);
+      } else if (filtered.length > 0) {
+        const top = filtered[0];
+        handleSelectDot(top);
+        setFlyTarget({ lat: Number(top.lat), lon: Number(top.lon), zoom: 10, ts: Date.now() });
+      }
     }
   };
 
@@ -320,7 +369,7 @@ export default function HyperlocalMap() {
 
       {/* Filter Toolbar */}
       <div className="mm-card p-3.5 flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-1 min-w-[180px]">
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="h-4 w-4 text-[#61746A] absolute left-3 top-2.5" />
           <input
             value={searchText}
@@ -328,11 +377,39 @@ export default function HyperlocalMap() {
             onKeyDown={handleSearchKeyDown}
             placeholder={
               lang === 'en'
-                ? 'Search block, district, or state (Enter to zoom)...'
-                : 'ब्लॉक, ज़िला या राज्य खोजें (Enter दबाकर ज़ूम करें)...'
+                ? 'Search any village, e.g. Sawajpani, Pandhurna...'
+                : 'कोई भी गाँव खोजें, जैसे Sawajpani, Pandhurna...'
             }
-            className="w-full pl-9 pr-3 py-2 bg-[#F7F9F6] border border-[#C8D4CA] text-xs focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
+            className="w-full pl-9 pr-8 py-2 bg-[#F7F9F6] border border-[#C8D4CA] text-xs focus:ring-2 focus:ring-[#174B37] focus:bg-white focus:outline-none"
           />
+          {searchingGeo && (
+            <Loader2 className="h-3.5 w-3.5 text-[#174B37] animate-spin absolute right-2.5 top-2.5" />
+          )}
+          {geoSuggestions.length > 0 && (
+            <div className="absolute left-0 right-0 top-full mt-1 z-[1200] bg-white border border-[#C8D4CA] shadow-xl max-h-64 overflow-y-auto divide-y divide-[#E1E8E2]">
+              {geoSuggestions.map((item, idx) => (
+                <button
+                  key={`${item.block_id}-${idx}`}
+                  type="button"
+                  onClick={() => handleSelectGeoSuggestion(item)}
+                  className="w-full text-left px-3 py-2.5 hover:bg-[#EAF4ED] flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#14241D] truncate">
+                      {item.panchayat}
+                      {item.block && item.block.toLowerCase() !== item.panchayat.toLowerCase()
+                        ? ` (${item.block})`
+                        : ''}
+                    </div>
+                    <div className="text-[11px] text-[#61746A] truncate">
+                      {item.district}, {item.state}
+                    </div>
+                  </div>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#174B37] flex-shrink-0" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <select
@@ -423,7 +500,7 @@ export default function HyperlocalMap() {
             {basemap === 'street' ? (
               <TileLayer
                 key="street"
-                attribution="Tiles &copy; Esri"
+                attribution="Tiles &copy; Esri &middot; Places &copy; OpenStreetMap"
                 url="https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
                 maxNativeZoom={18}
                 maxZoom={19}
@@ -432,7 +509,7 @@ export default function HyperlocalMap() {
               <>
                 <TileLayer
                   key="satellite-base"
-                  attribution="Tiles &copy; Esri"
+                  attribution="Tiles &copy; Esri &middot; Places &copy; OpenStreetMap"
                   url="https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
                   maxNativeZoom={18}
                   maxZoom={19}

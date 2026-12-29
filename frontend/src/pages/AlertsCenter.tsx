@@ -17,7 +17,7 @@ export default function AlertsCenter() {
   const load = () => {
     setLoading(true);
     setError(null);
-    fetchAlerts(String(location.id))
+    fetchAlerts(location)
       .then((res) => {
         setAlerts(res.alerts || []);
         setLoading(false);
@@ -30,7 +30,7 @@ export default function AlertsCenter() {
 
   useEffect(() => {
     load();
-  }, [location.id]);
+  }, [location.block_id, location.lat, location.lon]);
 
   const handleAck = (id: string) => {
     acknowledgeAlert(id)
