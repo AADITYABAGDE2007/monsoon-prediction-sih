@@ -1,29 +1,32 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
   CloudRain,
   MapPin,
   Globe,
   Bell,
-  Menu,
-  X,
   ChevronRight,
   LogOut,
-  Sprout,
-  LayoutDashboard,
-  Map,
-  CalendarDays,
-  History,
-  BellRing,
   Settings,
-  SunMedium,
-  CloudSun,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 
-export default function TopNavbar() {
+interface TopNavbarProps {
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
+  mobileSidebarOpen: boolean;
+  onToggleMobileSidebar: () => void;
+}
+
+export default function TopNavbar({
+  sidebarOpen,
+  onToggleSidebar,
+  mobileSidebarOpen,
+  onToggleMobileSidebar,
+}: TopNavbarProps) {
   const { lang, setLang, location, user, logout } = useApp();
-  const [mobileMenu, setMobileMenu] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -42,30 +45,54 @@ export default function TopNavbar() {
 
   const handleLogout = () => {
     setProfileOpen(false);
-    setMobileMenu(false);
     logout();
     navigate('/');
   };
 
-  const navItems = [
-    { to: '/dashboard', icon: LayoutDashboard, label_en: 'Overview', label_hi: 'मुख्य डैशबोर्ड' },
-    { to: '/location', icon: MapPin, label_en: 'My Location', label_hi: 'मेरा स्थान' },
-    { to: '/onset', icon: CloudSun, label_en: 'Monsoon Onset', label_hi: 'मानसून आगमन' },
-    { to: '/forecast', icon: CalendarDays, label_en: 'Rainfall Forecast', label_hi: 'वर्षा पूर्वानुमान' },
-    { to: '/break', icon: SunMedium, label_en: 'Dry Spells', label_hi: 'सूखा / ब्रेक' },
-    { to: '/advisory', icon: Sprout, label_en: 'Crop Advisory', label_hi: 'कृषि सलाह' },
-    { to: '/alerts', icon: BellRing, label_en: 'Alerts', label_hi: 'चेतावनियाँ' },
-    { to: '/map', icon: Map, label_en: 'Weather Map', label_hi: 'मौसम नक्शा' },
-    { to: '/history', icon: History, label_en: 'Past Seasons', label_hi: 'पिछले साल' },
-    { to: '/settings', icon: Settings, label_en: 'Settings', label_hi: 'सेटिंग्स' },
-  ];
-
   return (
-    <header className="mm-glass sticky top-0 z-50 border-b border-[#E1E8E2]">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6">
+    <header className="mm-glass sticky top-0 z-40 border-b border-[#E1E8E2]">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-6">
         <div className="flex items-center justify-between h-16 gap-3">
-          {/* Brand & Active Location */}
-          <div className="flex items-center gap-3.5 min-w-0">
+          {/* Left: Sidebar Toggle + Brand + Location */}
+          <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+            {/* Desktop toggle */}
+            <button
+              onClick={onToggleSidebar}
+              className="hidden md:inline-flex mm-btn-outline p-2 items-center justify-center cursor-pointer flex-shrink-0"
+              title={
+                sidebarOpen
+                  ? lang === 'en' ? 'Close sidebar' : 'साइडबार बंद करें'
+                  : lang === 'en' ? 'Open sidebar' : 'साइडबार खोलें'
+              }
+              aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+              aria-expanded={sidebarOpen}
+            >
+              {sidebarOpen ? (
+                <PanelLeftClose className="h-4 w-4" />
+              ) : (
+                <PanelLeftOpen className="h-4 w-4" />
+              )}
+            </button>
+
+            {/* Mobile toggle */}
+            <button
+              onClick={onToggleMobileSidebar}
+              className="md:hidden inline-flex mm-btn-outline p-2 items-center justify-center cursor-pointer flex-shrink-0"
+              title={
+                mobileSidebarOpen
+                  ? lang === 'en' ? 'Close sidebar' : 'साइडबार बंद करें'
+                  : lang === 'en' ? 'Open sidebar' : 'साइडबार खोलें'
+              }
+              aria-label={mobileSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+              aria-expanded={mobileSidebarOpen}
+            >
+              {mobileSidebarOpen ? (
+                <PanelLeftClose className="h-4 w-4" />
+              ) : (
+                <PanelLeftOpen className="h-4 w-4" />
+              )}
+            </button>
+
             <Link to="/dashboard" className="flex items-center gap-2.5 flex-shrink-0">
               <div className="bg-[#174B37] p-2">
                 <CloudRain className="h-5 w-5 text-white" />
@@ -147,43 +174,9 @@ export default function TopNavbar() {
                 )}
               </div>
             )}
-
-            <button
-              onClick={() => setMobileMenu(!mobileMenu)}
-              className="md:hidden mm-btn-outline p-2 cursor-pointer"
-              aria-label="Toggle Menu"
-            >
-              {mobileMenu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
           </div>
         </div>
       </div>
-
-      {/* Mobile Navigation Drawer */}
-      {mobileMenu && (
-        <nav className="md:hidden border-t border-[#E1E8E2] bg-white px-4 py-3 shadow-lg max-h-[78vh] overflow-y-auto space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => setMobileMenu(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium border ${
-                    isActive
-                      ? 'bg-[#EAF4ED] text-[#174B37] border-[#174B37] font-semibold'
-                      : 'text-[#3B4F45] border-transparent hover:bg-[#F7F9F6]'
-                  }`
-                }
-              >
-                <Icon className="h-4 w-4" />
-                <span>{lang === 'en' ? item.label_en : item.label_hi}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
-      )}
     </header>
   );
 }

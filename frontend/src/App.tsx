@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import TopNavbar from './components/layout/TopNavbar';
@@ -48,12 +48,46 @@ function AppShell() {
   const isStandalonePage = pathname === '/' || pathname === '/login' || pathname === '/register';
   const showAppShell = Boolean(user) && !isStandalonePage;
 
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mm_sidebar_open') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const toggleSidebar = () => {
+    setSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('mm_sidebar_open', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="flex flex-col min-h-screen bg-[#F7F9F6] text-[#14241D]">
-      {showAppShell && <TopNavbar />}
+      {showAppShell && (
+        <TopNavbar
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={toggleSidebar}
+          mobileSidebarOpen={mobileSidebarOpen}
+          onToggleMobileSidebar={() => setMobileSidebarOpen((v) => !v)}
+        />
+      )}
 
       <div className="flex flex-1 min-h-0">
-        {showAppShell && <AppSidebar />}
+        {showAppShell && (
+          <AppSidebar
+            isOpen={sidebarOpen}
+            mobileOpen={mobileSidebarOpen}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+          />
+        )}
 
         <main className="flex-1 min-w-0 bg-[#F7F9F6] flex flex-col justify-between overflow-x-hidden">
           <div className="flex-1">
